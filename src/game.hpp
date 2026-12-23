@@ -37,8 +37,11 @@ constexpr float FROG_REACH = 48;           // how far a tongue goes
 constexpr float FROG_MAX_SPEED = 800;      // a faster ball gets away
 constexpr float FROG_OUT_TIME = 0.08f, FROG_PULL_TIME = 0.2f;  // tongue out and back
 constexpr float FROG_TIME = 1.5f;          // from the catch until the ball comes out
-constexpr float FROG_NAP = 15;             // seconds before it eats again
-constexpr int FROG_POINTS = 400;
+constexpr float FROG_AWAKE = 15;           // seconds awake after a strong hit
+constexpr float FROG_STARTLED = 0.8f;      // just woken, does not eat yet
+constexpr float FROG_WAKE_SPEED = 1300;    // head-on speed; a weaker hit passes through
+constexpr float FROG_R = 26, FROG_BOUNCE = 0.8f;
+constexpr int FROG_POINTS = 400, FROG_WAKE_POINTS = 100;
 constexpr float RAIL_MIN_SPEED = 150;      // needed to enter a rail
 // -----------------------------------------------------------------------------
 
@@ -87,10 +90,13 @@ struct Rail {
     float flash = 0;
 };
 
-// Catches a ball near its mouth and sends it to a random hole or rail.
+// Sleeps until a ball hits any of the frogs hard. While awake, it catches a
+// ball near its mouth and sends it to a random hole or rail, then sleeps again.
 struct Frog {
     Vec mouth;
-    float nap = 0;      // seconds of sleep left after a meal
+    float awake = 0;    // seconds until it falls asleep
+    Vec body() const { return mouth + Vec{0, 8}; }
+    bool hungry() const { return awake > 0 && awake < FROG_AWAKE - FROG_STARTLED; }
 };
 
 struct Input {
@@ -144,6 +150,7 @@ private:
     void collideSegment(Segment& s);
     void collideBumper(Bumper& b);
     void collideFlipper(const Flipper& f);
+    void collideFrog(const Frog& f);
     void enterHoles();
     void enterRails();
     void enterFrogs();

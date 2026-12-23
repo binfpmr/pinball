@@ -38,6 +38,7 @@ drain, so a game lasts until you press R.
 | Target                        | 500 (50 if already lit)     |
 | All ten targets               | 10000                       |
 | Hole                          | 500 to 2000, smaller = more |
+| Waking the frogs              | 100                         |
 | Eaten by a frog               | 400                         |
 | Ramp or rail, all the way     | 750 to 1500                 |
 
@@ -46,8 +47,10 @@ another hole. The wall above each hole keeps falling balls out, so aim from
 below or from the side. A ball that is too fast skips over holes. Enter ramps at the
 yellow arrow; a ball that is too slow rolls back.
 
-Six frogs and toads catch a ball that comes close to their mouths, unless it is
-very fast. It comes out of a random hole or ramp, and the frog naps for a while.
+Six frogs and toads sleep on the table. A slow ball passes through them. A hard,
+head-on hit bounces off and wakes them all for 15 seconds. While awake, they catch a ball
+that comes close to their mouths, unless it is very fast. It comes out of a
+random hole or ramp, and the frog that ate it goes back to sleep.
 
 ## Code
 

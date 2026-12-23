@@ -48,21 +48,48 @@ static void checkFloor() {
     }
 }
 
-// Every frog eats a ball next to it, naps, and the ball turns up elsewhere.
+static int awakeFrogs(const Game& g) {
+    return (int)std::count_if(g.frogs.begin(), g.frogs.end(), [](const Frog& f) { return f.awake > 0; });
+}
+
 static void checkFrogs() {
-    for (size_t i = 0; i < Game().frogs.size(); i++) {
-        Game g;
-        g.ball = g.frogs[i].mouth + Vec{0, -35};
-        g.step({});
-        CHECK(g.inFrog == (int)i);
-        run(g, FROG_TIME + 0.02f, {});
-        CHECK(!g.captured());
-        CHECK(length(g.ball - g.frogs[i].mouth) > 70);
-        CHECK(g.frogs[i].nap > 0);
-        g.ball = g.frogs[i].mouth;
-        g.vel = {};
-        run(g, 0.05f, {});
-        CHECK(g.inFrog != (int)i);  // not hungry
+    const int all = (int)Game().frogs.size();
+    for (int i = 0; i < all; i++) {
+        {   // Asleep: a slow ball passes through and nobody wakes.
+            Game g;
+            Vec mouth = g.frogs[i].mouth;
+            g.ball = mouth + Vec{0, -45};
+            g.vel = {0, 250};
+            for (int k = 0; k < 1 / STEP && g.ball.y < mouth.y + 40; k++) {
+                g.step({});
+                CHECK(g.inFrog < 0 && awakeFrogs(g) == 0);
+            }
+            CHECK(g.ball.y >= mouth.y + 40);
+        }
+        {   // A fast ball bounces off and wakes all of them for a while.
+            Game g;
+            g.ball = g.frogs[i].mouth + Vec{0, -45};
+            g.vel = {0, FROG_WAKE_SPEED + 100};
+            for (int k = 0; k < 0.1f / STEP && awakeFrogs(g) == 0; k++) g.step({});
+            CHECK(g.vel.y < 0 && g.inFrog < 0 && awakeFrogs(g) == all);
+            g.ball = {545, PLUNGER_Y - BALL_R};
+            g.vel = {};
+            run(g, FROG_AWAKE - 1, {});
+            CHECK(awakeFrogs(g) == all);
+            run(g, 1.1f, {});
+            CHECK(awakeFrogs(g) == 0);
+        }
+        {   // Awake: eats a ball next to it, which turns up elsewhere.
+            Game g;
+            for (auto& f : g.frogs) f.awake = 10;
+            Vec mouth = g.frogs[i].mouth;
+            g.ball = mouth + Vec{0, -35};
+            g.step({});
+            CHECK(g.inFrog == i);
+            run(g, FROG_TIME + 0.02f, {});
+            CHECK(!g.captured() && length(g.ball - mouth) > 70);
+            CHECK(g.frogs[i].awake == 0 && awakeFrogs(g) == all - 1);
+        }
     }
 }
 
@@ -91,7 +118,7 @@ int main(int argc, char** argv) {
     checkFrogs();
 
     int hits[(int)Sfx::Count] = {}, hole[16] = {}, railIn[16] = {}, railDone[16] = {}, frog[16] = {};
-    double total = 0;
+    double total = 0, awakeTime = 0;
     float topSpeed = 0, longestQuiet = 0;
     for (int n = first; n < first + GAMES; n++) {
         Game g;
@@ -102,6 +129,7 @@ int main(int argc, char** argv) {
             int wasIn = g.inHole, wasOn = g.onRail, wasEaten = g.inFrog, score = g.score;
             g.step(bot.think(g));
             checkBall(g);
+            awakeTime += awakeFrogs(g) > 0 ? STEP : 0;
             if (g.inHole >= 0 && wasIn < 0) hole[g.inHole]++;
             if (g.inFrog >= 0 && wasEaten < 0) frog[g.inFrog]++;
             if (g.onRail >= 0 && wasOn < 0) railIn[g.onRail]++;
@@ -126,7 +154,7 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < g.rails.size(); i++) std::printf(" %d/%d", railDone[i], railIn[i]);
     std::printf("; frogs:");
     for (size_t i = 0; i < g.frogs.size(); i++) std::printf(" %d", frog[i]);
-    std::printf("\n");
+    std::printf("; awake %.0f%% of the time\n", 100 * awakeTime / GAMES / SECONDS);
     for (size_t i = 0; i < g.frogs.size(); i++) CHECK(frog[i] > 0);
     for (size_t i = 0; i < g.holes.size(); i++) CHECK(hole[i] > 0);
     for (size_t i = 0; i < g.rails.size(); i++) CHECK(railDone[i] > 0);

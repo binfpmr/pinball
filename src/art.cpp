@@ -271,6 +271,7 @@ void drawFrog(Vector2 mouth, float scale, const FrogStyle& style, FrogMood mood)
     const Color ink{15, 25, 30, 255};
     auto sides = [](Vector2 p, int side) { return side ? Vector2{300 - p.x, p.y} : p; };
     const bool full = mood == FrogMood::Full, open = mood == FrogMood::Open;
+    const bool shut = full || mood == FrogMood::Asleep;
 
     for (int side = 0; side < 2; side++) {
         pen.ellipse(sides({52, 232}, side), 44, 36, shade);  // folded hind legs
@@ -293,7 +294,7 @@ void drawFrog(Vector2 mouth, float scale, const FrogStyle& style, FrogMood mood)
     for (int side = 0; side < 2; side++) {
         Vector2 eye = sides({88, 80}, side);
         pen.circle(eye, 35, style.body);
-        if (full) {
+        if (shut) {
             pen.stroke({{eye.x - 20, eye.y}, {eye.x, eye.y + 11}, {eye.x + 20, eye.y}}, 4, 4, ink);
         } else {
             pen.circle(eye, 26, {255, 240, 150, 255});
@@ -312,5 +313,19 @@ void drawFrog(Vector2 mouth, float scale, const FrogStyle& style, FrogMood mood)
         pen.ellipse({150, 172}, 42, 18, {210, 60, 90, 255});
     } else {
         pen.stroke({{80, 146}, {112, 164}, {150, 169}, {188, 164}, {220, 146}}, 4, 4, ink);
+    }
+}
+
+void drawSnore(Vector2 mouth, float time) {
+    constexpr int COUNT = 3;
+    for (int i = 0; i < COUNT; i++) {
+        float k = time / 3 + (float)i / COUNT;
+        k -= std::floor(k);  // 0: at the frog, 1: gone
+        float r = 3 + 5 * k, w = 1.5f + k;
+        float x = mouth.x + 26 + 16 * k + 3 * std::sin(k * 9), y = mouth.y - 20 - 40 * k;
+        Color c = Fade({190, 215, 255, 255}, std::min(1.0f, 3 * (1 - k)));
+        DrawLineEx({x - r, y - r}, {x + r, y - r}, w, c);
+        DrawLineEx({x + r, y - r}, {x - r, y + r}, w, c);
+        DrawLineEx({x - r, y + r}, {x + r, y + r}, w, c);
     }
 }

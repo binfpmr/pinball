@@ -145,7 +145,7 @@ void Game::addRail(const std::vector<Vec>& c, int points) {
 void Game::newGame() {
     score = 0;
     for (auto& s : segments) s.lit = false;
-    for (auto& f : frogs) f.nap = 0;
+    for (auto& f : frogs) f.awake = 0;
     spawnBall();
 }
 
@@ -181,7 +181,7 @@ void Game::step(Input in) {
     fade(bumpers);
     fade(holes);
     fade(rails);
-    for (auto& f : frogs) f.nap = std::max(0.0f, f.nap - STEP);
+    for (auto& f : frogs) f.awake = std::max(0.0f, f.awake - STEP);
 
     if ((in.left && !prev.left) || (in.right && !prev.right)) emit(Sfx::Flipper);
     for (size_t i = 0; i < flippers.size(); i++) moveFlipper(flippers[i], i % 2 ? in.right : in.left);
@@ -202,6 +202,7 @@ void Game::step(Input in) {
         for (auto& s : segments) collideSegment(s);
         for (auto& b : bumpers) collideBumper(b);
         for (auto& f : flippers) collideFlipper(f);
+        for (auto& f : frogs) collideFrog(f);
         collidePlunger();
         unstick();
         enterHoles();
@@ -259,7 +260,7 @@ void Game::leaveHole(int exit) {
 void Game::enterFrogs() {
     if (ballInLane() || length(vel) > FROG_MAX_SPEED) return;
     for (int i = 0; i < (int)frogs.size(); i++) {
-        if (frogs[i].nap > 0 || length(ball - frogs[i].mouth) > FROG_REACH) continue;
+        if (!frogs[i].hungry() || length(ball - frogs[i].mouth) > FROG_REACH) continue;
         inFrog = i;
         frogTime = 0;
         caughtAt = ball;
@@ -279,7 +280,7 @@ void Game::moveInFrog() {
     if (frogTime >= FROG_OUT_TIME) ball = tongueTip();  // stuck to the tongue
     if (frogTime < FROG_TIME) return;
 
-    frogs[inFrog].nap = FROG_NAP;
+    frogs[inFrog].awake = 0;
     inFrog = -1;
     int n = (int)holes.size();
     if (frogExit < n) return leaveHole(frogExit);
@@ -444,6 +445,24 @@ void Game::collideFlipper(const Flipper& f) {
     Vec surface = Vec{-r.y, r.x} * f.omega;
     float vn = dot(vel - surface, n);
     if (vn < 0) vel = vel - n * ((1 + FLIPPER_BOUNCE) * vn);
+}
+
+// Only a strong, head-on hit bounces off a frog, and that wakes all of them.
+void Game::collideFrog(const Frog& f) {
+    Vec d = ball - f.body();
+    float dist = length(d), gap = dist - BALL_R - FROG_R;
+    // A slow ball may speed up while passing through: only react at the edge.
+    if (gap >= 0 || gap < -6) return;
+    Vec n = d * (1 / dist);
+    float vn = dot(vel, n);
+    if (-vn < FROG_WAKE_SPEED) return;
+    ball = ball - n * gap;
+    vel = vel - n * ((1 + FROG_BOUNCE) * vn);
+    emit(Sfx::Croak);
+    // Hits while any frog is awake do not make it last longer.
+    if (std::any_of(frogs.begin(), frogs.end(), [](const Frog& o) { return o.awake > 0; })) return;
+    for (auto& each : frogs) each.awake = FROG_AWAKE;
+    score += FROG_WAKE_POINTS;
 }
 
 // Shove a ball that has come to rest anywhere but on the plunger or flippers.

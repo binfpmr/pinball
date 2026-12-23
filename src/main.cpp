@@ -52,10 +52,11 @@ static void drawFrogs(const Game& g) {
         {{150, 215, 60, 255}, {245, 250, 190, 255}},
     };
     for (int i = 0; i < (int)g.frogs.size(); i++) {
-        FrogMood mood = FrogMood::Hungry;
-        if (g.frogs[i].nap > 0 || (g.inFrog == i && g.swallowed())) mood = FrogMood::Full;
-        else if (g.inFrog == i) mood = FrogMood::Open;
-        drawFrog(v2(g.frogs[i].mouth), 0.26f, styles[i % std::size(styles)], mood);
+        FrogMood mood = g.frogs[i].awake > 0 ? FrogMood::Awake : FrogMood::Asleep;
+        if (g.inFrog == i) mood = g.swallowed() ? FrogMood::Full : FrogMood::Open;
+        Vector2 mouth = v2(g.frogs[i].mouth);
+        drawFrog(mouth, 0.26f, styles[i % std::size(styles)], mood);
+        if (mood == FrogMood::Asleep) drawSnore(mouth, (float)GetTime() + i * 1.7f);
     }
 }
 
