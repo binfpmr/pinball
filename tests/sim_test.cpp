@@ -72,6 +72,7 @@ static void checkFrogs() {
             g.vel = {0, FROG_WAKE_SPEED + 100};
             for (int k = 0; k < 0.1f / STEP && awakeFrogs(g) == 0; k++) g.step({});
             CHECK(g.vel.y < 0 && g.inFrog < 0 && awakeFrogs(g) == all);
+            CHECK(g.wakeFlash > 0);
             g.ball = {545, PLUNGER_Y - BALL_R};
             g.vel = {};
             run(g, FROG_AWAKE - 1, {});

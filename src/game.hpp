@@ -38,6 +38,7 @@ constexpr float FROG_MAX_SPEED = 800;      // a faster ball gets away
 constexpr float FROG_OUT_TIME = 0.08f, FROG_PULL_TIME = 0.2f;  // tongue out and back
 constexpr float FROG_TIME = 1.5f;          // from the catch until the ball comes out
 constexpr float FROG_AWAKE = 15;           // seconds awake after a strong hit
+constexpr float WAKE_FLASH = 1.6f;         // the outline flashes when frogs wake up
 constexpr float FROG_STARTLED = 0.8f;      // just woken, does not eat yet
 constexpr float FROG_WAKE_SPEED = 1300;    // head-on speed; a weaker hit passes through
 constexpr float FROG_R = 26, FROG_BOUNCE = 0.8f;
@@ -45,7 +46,7 @@ constexpr int FROG_POINTS = 400, FROG_WAKE_POINTS = 100;
 constexpr float RAIL_MIN_SPEED = 150;      // needed to enter a rail
 // -----------------------------------------------------------------------------
 
-enum class Kind { Wall, Sling, Target, Gate, Floor };
+enum class Kind { Wall, Outline, Sling, Target, Gate, Floor };
 
 struct Segment {
     Vec a, b;
@@ -132,6 +133,7 @@ public:
     float frogTime = 0;             // seconds since the tongue shot out
     float holeTime = 0;             // seconds since the ball went in
     float pull = 0;                 // plunger offset from rest, 0..PLUNGER_TRAVEL
+    float wakeFlash = 0;            // seconds of outline flashing left
     int score = 0, highScore = 0;
     int escapes = 0;                // times the ball left the table; should stay 0
     std::vector<Event> events;      // sounds to play; the caller clears it

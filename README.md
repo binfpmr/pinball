@@ -58,5 +58,6 @@ random hole or ramp, and the frog that ate it goes back to sleep.
   constants are at the top of `game.hpp`.
 - `src/main.cpp`: window, input, drawing.
 - `src/art.*`: drawings of the unicorns, owls and frogs.
+- `src/fullscreen.*`: switching full screen on and off.
 - `src/sounds.*`: sound effects, synthesised at start-up.
 - `tests/sim_test.cpp`: a bot plays 200 games. Run `ctest --test-dir build -j4`.

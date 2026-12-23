@@ -1,8 +1,10 @@
 #include "art.hpp"
+#include "fullscreen.hpp"
 #include "game.hpp"
 #include "raylib.h"
 #include "sounds.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <iterator>
 
@@ -106,11 +108,16 @@ static void drawTable(const Game& g) {
         centered(TextFormat("%d", h.points), h.pos.x, h.pos.y + h.r + 6, 10, c);
     }
 
+    // Four slow flashes when the frogs wake up.
+    const bool flash = std::fmod(g.wakeFlash, WAKE_FLASH / 4) > WAKE_FLASH / 8;
     for (const auto& s : g.segments) {
         Color c = LIGHTGRAY;
         float w = 2 * WALL_R;
         switch (s.kind) {
             case Kind::Wall: break;
+            case Kind::Outline:
+                if (flash) c = Color{170, 255, 60, 255}, w = 10;
+                break;
             case Kind::Gate: c = DARKGRAY; w = 2; break;
             case Kind::Floor: c = Color{60, 60, 60, 255}; w = 3; break;
             case Kind::Sling: c = s.flash > 0 ? WHITE : ORANGE; w = 6; break;
@@ -120,9 +127,9 @@ static void drawTable(const Game& g) {
                 break;
         }
         DrawLineEx(v2(s.a), v2(s.b), w, c);
-        if (s.kind == Kind::Wall) {  // round the joints
-            DrawCircleV(v2(s.a), WALL_R, c);
-            DrawCircleV(v2(s.b), WALL_R, c);
+        if (s.kind == Kind::Wall || s.kind == Kind::Outline) {  // round the joints
+            DrawCircleV(v2(s.a), w / 2, c);
+            DrawCircleV(v2(s.b), w / 2, c);
         }
     }
 
@@ -192,19 +199,13 @@ struct Scroll {
     }
 };
 
-static void toggleFullscreen() {
-    ToggleBorderlessWindowed();
-    if (IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) HideCursor();
-    else ShowCursor();
-}
-
 // Options:  --fullscreen              start in full screen (first option)
 //           --demo                    the computer plays
 //           --screenshot N [table]    demo for N seconds, save screenshot.png
 //                                     (of the whole table), quit
 int main(int argc, char** argv) {
-    bool fullscreen = argc > 1 && !std::strcmp(argv[1], "--fullscreen");
-    if (fullscreen) argc--, argv++;
+    bool startFull = argc > 1 && !std::strcmp(argv[1], "--fullscreen");
+    if (startFull) argc--, argv++;
     bool demo = argc > 1 && !std::strcmp(argv[1], "--demo");
     double shotAt = 0;
     if (argc > 2 && !std::strcmp(argv[1], "--screenshot")) demo = true, shotAt = TextToFloat(argv[2]);
@@ -215,7 +216,8 @@ int main(int argc, char** argv) {
     // Shrink the window if the view is too tall for this screen.
     if (int h = GetMonitorHeight(GetCurrentMonitor()) - 100; h > 300 && h < VIEW_H)
         SetWindowSize((int)(h * TABLE_W / VIEW_H), h);
-    if (fullscreen) toggleFullscreen();
+    Fullscreen fullscreen;
+    if (startFull) fullscreen.toggle();
     SetTargetFPS(120);
 
     {
@@ -231,7 +233,8 @@ int main(int argc, char** argv) {
             Input in{IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A) || (space && !lane),
                      IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D) || (space && !lane),
                      IsKeyDown(KEY_DOWN) || (space && lane)};
-            if (IsKeyPressed(KEY_F) || IsKeyPressed(KEY_F11)) toggleFullscreen();
+            if (IsKeyPressed(KEY_F) || IsKeyPressed(KEY_F11)) fullscreen.toggle();
+            fullscreen.update();
             if (IsKeyPressed(KEY_R)) game.newGame();
             // Fixed physics steps, whatever the frame rate.
             float dt = std::min(GetFrameTime(), 0.05f);

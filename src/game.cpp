@@ -33,15 +33,15 @@ void Game::buildTable() {
     };
 
     // Outer walls and the arch over the top.
-    wall({30, 300}, {30, 2480});
-    wall({570, 300}, {570, 2670});
-    wall({LANE_X, LANE_TOP}, {LANE_X, 2670});
+    wall({30, 300}, {30, 2480}, Kind::Outline);
+    wall({570, 300}, {570, 2670}, Kind::Outline);
+    wall({LANE_X, LANE_TOP}, {LANE_X, 2670}, Kind::Outline);
     constexpr int N = 48;
     auto arch = [](int i) {
         float a = PI_F + PI_F * i / N;
         return Vec{300 + 270 * std::cos(a), 300 + 270 * std::sin(a)};
     };
-    for (int i = 0; i < N; i++) wall(arch(i), arch(i + 1));
+    for (int i = 0; i < N; i++) wall(arch(i), arch(i + 1), Kind::Outline);
 
     // One-way gate: lets the ball out of the launch lane but not back in.
     wall({LANE_X, LANE_TOP}, {LANE_X, 145}, Kind::Gate);
@@ -51,7 +51,7 @@ void Game::buildTable() {
 
     // Main flippers. The tips touch, and a fixed floor just under the resting
     // flippers keeps the ball in play even when only one of them is raised.
-    both({30, 2480}, {165, 2582});
+    both({30, 2480}, {165, 2582}, Kind::Outline);
     constexpr float REST = rad(28), UP = rad(-30), LEN = 117;
     Vec pivot{165, 2590};
     flippers.push_back({pivot, LEN, 11, 7, REST, UP, true});
@@ -146,6 +146,7 @@ void Game::newGame() {
     score = 0;
     for (auto& s : segments) s.lit = false;
     for (auto& f : frogs) f.awake = 0;
+    wakeFlash = 0;
     spawnBall();
 }
 
@@ -181,6 +182,7 @@ void Game::step(Input in) {
     fade(bumpers);
     fade(holes);
     fade(rails);
+    wakeFlash = std::max(0.0f, wakeFlash - STEP);
     for (auto& f : frogs) f.awake = std::max(0.0f, f.awake - STEP);
 
     if ((in.left && !prev.left) || (in.right && !prev.right)) emit(Sfx::Flipper);
@@ -463,6 +465,7 @@ void Game::collideFrog(const Frog& f) {
     if (std::any_of(frogs.begin(), frogs.end(), [](const Frog& o) { return o.awake > 0; })) return;
     for (auto& each : frogs) each.awake = FROG_AWAKE;
     score += FROG_WAKE_POINTS;
+    wakeFlash = WAKE_FLASH;
 }
 
 // Shove a ball that has come to rest anywhere but on the plunger or flippers.
