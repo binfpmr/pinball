@@ -1,6 +1,6 @@
 # Pinball
 
-A one-screen pinball prototype in C++20 with [raylib](https://www.raylib.com).
+A scrolling pinball prototype in C++20 with [raylib](https://www.raylib.com).
 
 ## Build and run
 
@@ -15,17 +15,31 @@ connection: CMake downloads a prebuilt raylib 6.2 (Linux x86-64) into `build/`.
 
 ## Controls
 
-| Key                | Action                                             |
-|--------------------|----------------------------------------------------|
-| Left / A           | left flipper                                       |
-| Right / D          | right flipper                                      |
-| Space / Down       | hold to pull the spring, release to shoot; restart |
-| Esc                | quit                                               |
+| Key                | Action                                    |
+|--------------------|-------------------------------------------|
+| Left / A           | left flippers                             |
+| Right / D          | right flippers                            |
+| Space / Down       | hold to pull the spring, release to shoot |
+| Tab (hold)         | show the whole table                      |
+| R                  | new game                                  |
+| Esc                | quit                                      |
+
+The table is three screens high and the view follows the ball. The ball cannot
+drain, so a game lasts until you press R.
 
 ## Scoring
 
-Bumper 100, slingshot 10, target 500 (50 if already lit), all six targets 5000.
-Three balls per game.
+| Item                          | Points                      |
+|-------------------------------|-----------------------------|
+| Bumper / slingshot            | 100 / 10                    |
+| Target                        | 500 (50 if already lit)     |
+| All ten targets               | 10000                       |
+| Hole                          | 300 to 2000, smaller = more |
+| Ramp or rail, all the way     | 750 to 1500                 |
+
+A gold hole returns the ball to the spring; a violet one shoots it out of
+another hole. A ball that is too fast skips over holes. Enter ramps at the
+yellow arrow; a ball that is too slow rolls back.
 
 ## Code
 

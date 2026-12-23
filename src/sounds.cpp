@@ -51,10 +51,14 @@ Sounds::Sounds() {
         return 0.3f * notes(t, {523, 659, 784, 1047, 1319, 1568}, 0.1f); }));
     set(Sfx::Launch, make(0.35f, [](float t) {
         return 0.4f * sine(slide(t, 150, 900, 0.35f)) * decay(t, 6) + 0.3f * noise() * decay(t, 60); }));
-    set(Sfx::Drain, make(0.6f, [](float t) {
-        return 0.3f * square(slide(t, 400, 80, 0.6f)) * decay(t, 4); }));
-    set(Sfx::GameOver, make(1.2f, [](float t) {
-        return 0.3f * notes(t, {392, 330, 262, 196}, 0.25f); }));
+    set(Sfx::Hole, make(0.7f, [](float t) {
+        return 0.4f * sine(slide(t, 900, 150, 0.7f) + 0.8f * sine(9 * t)) * decay(t, 3); }));
+    set(Sfx::Eject, make(0.25f, [](float t) {
+        return 0.5f * sine(slide(t, 200, 1000, 0.25f)) * decay(t, 12) + 0.3f * noise() * decay(t, 80); }));
+    set(Sfx::Rail, make(0.5f, [](float t) {
+        return 0.15f * noise() * decay(t, 6) + 0.2f * sine(slide(t, 300, 600, 0.5f)) * decay(t, 5); }));
+    set(Sfx::RailDone, make(0.4f, [](float t) {
+        return 0.25f * notes(t, {784, 1047, 1319}, 0.08f); }));
 }
 
 Sounds::~Sounds() {

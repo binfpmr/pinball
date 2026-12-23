@@ -11,15 +11,31 @@ float closest(Vec a, Vec b, Vec p) {
     Vec ab = b - a;
     return std::clamp(dot(p - a, ab) / dot(ab, ab), 0.0f, 1.0f);
 }
+
+int nextRandom(unsigned& seed) {  // 0..32767
+    seed = seed * 1103515245u + 12345u;
+    return (seed >> 16) & 0x7fff;
+}
+
+Vec mirror(Vec v) { return {LANE_X + 30 - v.x, v.y}; }  // left half <-> right half
 }
 
 Game::Game() {
+    buildTable();
+    newGame();
+}
+
+void Game::buildTable() {
     auto wall = [&](Vec a, Vec b, Kind k = Kind::Wall) { segments.push_back({a, b, k}); };
+    auto both = [&](Vec a, Vec b, Kind k = Kind::Wall) {  // on the left and on the right
+        wall(a, b, k);
+        wall(mirror(a), mirror(b), k);
+    };
 
     // Outer walls and the arch over the top.
-    wall({30, 300}, {30, 680});
-    wall({570, 300}, {570, 870});
-    wall({LANE_X, LANE_TOP}, {LANE_X, 870});
+    wall({30, 300}, {30, 2480});
+    wall({570, 300}, {570, 2670});
+    wall({LANE_X, LANE_TOP}, {LANE_X, 2670});
     constexpr int N = 48;
     auto arch = [](int i) {
         float a = PI_F + PI_F * i / N;
@@ -32,32 +48,95 @@ Game::Game() {
     // Deflector: sends a ball coming round the arch into the bumpers.
     wall({30, 300}, {72, 362});
     wall({72, 362}, {30, 385});
-    // Slopes leading to the flippers.
-    wall({30, 680}, {165, 782});
-    wall({LANE_X, 680}, {385, 782});
-    // Sides of the drain, below the flippers.
-    wall({165, 782}, {165, 920});
-    wall({385, 782}, {385, 920});
+
+    // Main flippers. The tips touch, and a fixed floor just under the resting
+    // flippers keeps the ball in play even when only one of them is raised.
+    both({30, 2480}, {165, 2582});
+    constexpr float REST = rad(28), UP = rad(-30), LEN = 117;
+    Vec pivot{165, 2590};
+    flippers.push_back({pivot, LEN, 11, 7, REST, UP, true});
+    flippers.push_back({mirror(pivot), LEN, 11, 7, PI_F - REST, PI_F - UP, true});
+    Vec along{std::cos(REST), std::sin(REST)}, up{along.y, -along.x};
+    Vec from = pivot + up * 8.5f, to = pivot + along * LEN + up * 4.5f;
+    to = from + (to - from) * ((275 - from.x) / (to.x - from.x));
+    both(from, to, Kind::Floor);
+
+    // Small flippers half-way up, at the sides.
+    both({30, 1440}, {80, 1475});
+    pivot = {80, 1483};
+    flippers.push_back({pivot, 62, 8, 5, REST, UP, false});
+    flippers.push_back({mirror(pivot), 62, 8, 5, PI_F - REST, PI_F - UP, false});
 
     // Slingshots; the side facing the middle kicks.
-    for (int side = 0; side < 2; side++) {
-        auto m = [&](float x, float y) { return Vec{side ? 550 - x : x, y}; };
-        wall(m(95, 590), m(95, 668));
-        wall(m(95, 668), m(150, 710));
-        wall(m(95, 590), m(150, 710), Kind::Sling);
-        for (float y : {425.f, 475.f, 525.f}) wall(m(35, y), m(35, y + 32), Kind::Target);
-    }
+    both({95, 2390}, {95, 2468});
+    both({95, 2468}, {150, 2510});
+    both({95, 2390}, {150, 2510}, Kind::Sling);
 
-    bumpers = {{{200, 290}, 32}, {{350, 290}, 32}, {{275, 400}, 32}};
-    flippers[0] = {{165, 790}, rad(28), rad(-30), rad(28)};
-    flippers[1] = {{385, 790}, rad(152), rad(210), rad(152)};
-    newGame();
+    for (float y : {1120.f, 1170.f, 2225.f, 2275.f, 2325.f})
+        both({35, y}, {35, y + 32}, Kind::Target);
+
+    // Loose bars.
+    both({230, 1230}, {190, 1262});
+    both({205, 2100}, {225, 2130});
+    wall({290, 765}, {325, 795});
+
+    bumpers = {
+        {{200, 290}, 32}, {{350, 290}, 32}, {{275, 400}, 32},
+        {{170, 1010}, 20}, {{370, 1010}, 20}, {{275, 1830}, 22},
+    };
+    auto post = [&](float x, float y, float r) { bumpers.push_back({{x, y}, r, false}); };
+    post(130, 430, 8);
+    post(420, 440, 8);
+    post(275, 560, 10);
+    post(200, 890, 7);
+    post(350, 890, 7);
+    post(275, 960, 12);
+    post(275, 1390, 9);
+    post(205, 1750, 7);
+    post(345, 1750, 7);
+    post(275, 2040, 12);
+    post(200, 2240, 7);
+    post(350, 2240, 7);
+
+    holes = {
+        {{360, 700}, 14, 2000, 3},
+        {{170, 760}, 20, 750, 4},
+        {{275, 1120}, 26, 300, TO_SPRING},
+        {{275, 1700}, 22, 500, 1},
+        {{385, 1870}, 14, 2000, TO_SPRING},
+        {{170, 1950}, 26, 300, 0},
+    };
+
+    // Two ramps up from the bottom, one up from the small flippers, and a rail
+    // down the left side. Each may rise once and then fall, but never dip:
+    // a ball would swing in a dip for ever.
+    addRail({{120, 2130}, {98, 2000}, {90, 1800}, {115, 1600}, {190, 1400}, {300, 1290}, {405, 1315}, {450, 1400}}, 1500);
+    addRail({{430, 2130}, {462, 1980}, {470, 1780}, {420, 1630}, {310, 1580}, {205, 1605}, {158, 1700}}, 1000);
+    addRail({{440, 1050}, {472, 900}, {475, 680}, {420, 540}, {300, 490}, {180, 515}, {120, 580}}, 1500);
+    addRail({{75, 620}, {57, 800}, {58, 1000}, {58, 1200}, {62, 1380}}, 750);
+}
+
+// Smooth curve (Catmull-Rom) through the control points.
+void Game::addRail(const std::vector<Vec>& c, int points) {
+    Rail r{{}, points, {}};
+    int last = (int)c.size() - 1;
+    for (int i = 0; i < last; i++) {
+        Vec p0 = c[std::max(i - 1, 0)], p1 = c[i], p2 = c[i + 1], p3 = c[std::min(i + 2, last)];
+        for (int k = 0; k < 16; k++) {
+            float t = k / 16.0f;
+            r.pts.push_back((p1 * 2 + (p2 - p0) * t + (p0 * 2 - p1 * 5 + p2 * 4 - p3) * (t * t) +
+                             (p1 * 3 - p0 - p2 * 3 + p3) * (t * t * t)) * 0.5f);
+        }
+    }
+    r.pts.push_back(c[last]);
+    r.dist.push_back(0);
+    for (size_t i = 1; i < r.pts.size(); i++)
+        r.dist.push_back(r.dist.back() + length(r.pts[i] - r.pts[i - 1]));
+    rails.push_back(std::move(r));
 }
 
 void Game::newGame() {
     score = 0;
-    ballsLeft = BALLS_PER_GAME;
-    over = false;
     for (auto& s : segments) s.lit = false;
     spawnBall();
 }
@@ -66,44 +145,120 @@ void Game::spawnBall() {
     ball = {(LANE_X + 570) / 2, PLUNGER_Y - BALL_R};
     vel = {};
     stillTime = 0;
+    inHole = onRail = leaving = -1;
+}
+
+Vec Game::focus() const {
+    if (inHole < 0 || holeTime < 0.3f) return ball;
+    int exit = holes[inHole].exit;
+    return exit == TO_SPRING ? Vec{545, PLUNGER_Y} : holes[exit].pos;
 }
 
 void Game::step(Input in) {
-    for (auto& s : segments) s.flash = std::max(0.0f, s.flash - STEP);
-    for (auto& b : bumpers) b.flash = std::max(0.0f, b.flash - STEP);
+    auto fade = [](auto& items) {
+        for (auto& i : items) i.flash = std::max(0.0f, i.flash - STEP);
+    };
+    fade(segments);
+    fade(bumpers);
+    fade(holes);
+    fade(rails);
 
-    moveFlipper(flippers[0], in.left, in.left && !prev.left);
-    moveFlipper(flippers[1], in.right, in.right && !prev.right);
-    if (over) {
-        movePlunger(false);
-        if (in.plunger && !prev.plunger) newGame();
-        prev = in;
-        return;
-    }
+    if ((in.left && !prev.left) || (in.right && !prev.right)) emit(Sfx::Flipper);
+    for (size_t i = 0; i < flippers.size(); i++) moveFlipper(flippers[i], i % 2 ? in.right : in.left);
     movePlunger(in.plunger);
     prev = in;
 
-    vel.y += GRAVITY * STEP;
-    if (float v = length(vel); v > MAX_SPEED) vel = vel * (MAX_SPEED / v);
-    ball = ball + vel * STEP;
+    if (inHole >= 0) {
+        moveInHole();
+    } else if (onRail >= 0) {
+        moveOnRail();
+    } else {
+        vel.y += GRAVITY * STEP;
+        if (float v = length(vel); v > MAX_SPEED) vel = vel * (MAX_SPEED / v);
+        ball = ball + vel * STEP;
 
-    for (auto& s : segments) collideSegment(s);
-    for (auto& b : bumpers) collideBumper(b);
-    for (auto& f : flippers) collideFlipper(f);
-    collidePlunger();
-    unstick();
+        for (auto& s : segments) collideSegment(s);
+        for (auto& b : bumpers) collideBumper(b);
+        for (auto& f : flippers) collideFlipper(f);
+        collidePlunger();
+        unstick();
+        enterHoles();
+        if (inHole < 0) enterRails();
 
-    if (ball.y > TABLE_H + BALL_R) {
-        ballsLeft--;
-        if (ballsLeft > 0) {
-            emit(Sfx::Drain);
+        if (ball.y > TABLE_H || ball.y < 0 || ball.x < 0 || ball.x > TABLE_W) {
+            escapes++;
             spawnBall();
-        } else {
-            emit(Sfx::GameOver);
-            over = true;
         }
     }
     highScore = std::max(highScore, score);
+}
+
+void Game::enterHoles() {
+    for (int i = 0; i < (int)holes.size(); i++) {
+        Hole& h = holes[i];
+        float d = length(ball - h.pos);
+        if (i == leaving) {
+            if (d > h.r + BALL_R) leaving = -1;
+        } else if (d < h.r - 4 && length(vel) < HOLE_MAX_SPEED) {
+            inHole = i;
+            holeTime = 0;
+            ball = h.pos;
+            vel = {};
+            h.flash = HOLE_TIME;
+            score += h.points;
+            emit(Sfx::Hole);
+            return;
+        }
+    }
+}
+
+void Game::moveInHole() {
+    holeTime += STEP;
+    if (holeTime < HOLE_TIME) return;
+    int exit = holes[inHole].exit;
+    emit(Sfx::Eject);
+    if (exit == TO_SPRING) return spawnBall();
+    inHole = -1;
+    leaving = exit;
+    holes[exit].flash = 0.3f;
+    ball = holes[exit].pos;
+    float a = rad(50) * random();
+    vel = Vec{std::sin(a), -std::cos(a)} * HOLE_EJECT;
+}
+
+void Game::enterRails() {
+    for (int i = 0; i < (int)rails.size(); i++) {
+        const Rail& r = rails[i];
+        if (length(ball - r.pts[0]) > 15) continue;
+        float along = dot(vel, (r.pts[1] - r.pts[0]) * (1 / r.dist[1]));
+        if (along < RAIL_MIN_SPEED) continue;
+        onRail = i;
+        railPos = 0;
+        railVel = along;
+        emit(Sfx::Rail);
+        return;
+    }
+}
+
+// A bead on a wire: only the part of gravity along the track matters.
+void Game::moveOnRail() {
+    Rail& r = rails[onRail];
+    int i = (int)(std::upper_bound(r.dist.begin(), r.dist.end(), railPos) - r.dist.begin());
+    i = std::clamp(i, 1, (int)r.pts.size() - 1);
+    float len = r.dist[i] - r.dist[i - 1];
+    Vec dir = (r.pts[i] - r.pts[i - 1]) * (1 / len);
+    railVel += GRAVITY * dir.y * STEP;
+    railPos += railVel * STEP;
+    ball = r.pts[i - 1] + dir * (railPos - r.dist[i - 1]);
+    vel = dir * railVel;
+    if (railPos >= r.dist.back()) {
+        score += r.points;
+        r.flash = 0.5f;
+        emit(Sfx::RailDone);
+        onRail = -1;
+    } else if (railPos < 0) {
+        onRail = -1;
+    }
 }
 
 // Holding pulls the head back at constant speed. On release it is a mass on a
@@ -130,8 +285,7 @@ void Game::collidePlunger() {
         vel.y = plungerVel - (rel > 60 ? 0.25f * rel : 0);
 }
 
-void Game::moveFlipper(Flipper& f, bool held, bool pressed) {
-    if (pressed) emit(Sfx::Flipper);
+void Game::moveFlipper(Flipper& f, bool held) {
     float goal = held ? f.up : f.rest;
     float most = (held ? FLIPPER_UP_SPEED : FLIPPER_DOWN_SPEED) * STEP;
     float delta = std::clamp(goal - f.angle, -most, most);
@@ -140,6 +294,8 @@ void Game::moveFlipper(Flipper& f, bool held, bool pressed) {
 }
 
 void Game::collideSegment(Segment& s) {
+    constexpr float REACH = BALL_R + WALL_R;
+    if (ball.y < std::min(s.a.y, s.b.y) - REACH || ball.y > std::max(s.a.y, s.b.y) + REACH) return;
     Vec d = ball - (s.a + (s.b - s.a) * closest(s.a, s.b, ball));
     float dist = length(d), gap = dist - BALL_R - WALL_R;
     if (gap >= 0 || dist == 0) return;
@@ -164,14 +320,6 @@ void Game::collideSegment(Segment& s) {
     }
 }
 
-// Send the ball away along n at least at the given speed. The random spread
-// stops it from repeating the same path for ever.
-void Game::kick(Vec n, float speed) {
-    seed = seed * 1103515245u + 12345u;
-    float r = ((seed >> 16) % 2001) / 1000.0f - 1;  // -1..1
-    vel = vel + n * std::max(0.0f, speed - dot(vel, n)) + Vec{-n.y, n.x} * (r * KICK_SPREAD * speed);
-}
-
 void Game::hitTarget(Segment& s) {
     s.flash = 0.15f;
     score += s.lit ? 50 : 500;
@@ -179,10 +327,18 @@ void Game::hitTarget(Segment& s) {
     bool all = std::all_of(segments.begin(), segments.end(),
                            [](const Segment& t) { return t.kind != Kind::Target || t.lit; });
     if (!all) return emit(Sfx::Target);
-    score += 5000;
+    score += 10000;
     emit(Sfx::Bonus);
     for (auto& t : segments)
         if (t.kind == Kind::Target) t.lit = false, t.flash = 0.8f;
+}
+
+float Game::random() { return nextRandom(seed) / 16383.5f - 1; }
+
+// Send the ball away along n at least at the given speed. The random spread
+// stops it from repeating the same path for ever.
+void Game::kick(Vec n, float speed) {
+    vel = vel + n * std::max(0.0f, speed - dot(vel, n)) + Vec{-n.y, n.x} * (random() * KICK_SPREAD * speed);
 }
 
 void Game::collideBumper(Bumper& b) {
@@ -193,19 +349,27 @@ void Game::collideBumper(Bumper& b) {
     ball = b.pos + n * (b.r + BALL_R);
     float vn = dot(vel, n);
     if (vn >= 0) return;
-    kick(n, std::max(BUMPER_KICK, -vn * 0.8f));
-    b.flash = 0.12f;
-    score += 100;
-    emit(Sfx::Bumper);
+    if (b.kicks) {
+        kick(n, std::max(BUMPER_KICK, -vn * 0.8f));
+        b.flash = 0.12f;
+        score += 100;
+        emit(Sfx::Bumper);
+    } else {
+        vel = vel - n * ((1 + WALL_BOUNCE) * vn);
+        if (vn < -120) emit(Sfx::Wall, std::min(1.0f, -vn / 1000));
+    }
 }
 
 void Game::collideFlipper(const Flipper& f) {
     float t = closest(f.pivot, f.tip(), ball);
     Vec p = f.pivot + (f.tip() - f.pivot) * t;
     Vec d = ball - p;
-    float dist = length(d), gap = dist - BALL_R - Flipper::radius(t);
+    float dist = length(d), gap = dist - BALL_R - f.radius(t);
     if (gap >= 0 || dist == 0) return;
     Vec n = d * (1 / dist);
+    // A ball under a raised main flipper lies on the floor; the flipper passes
+    // over it on its way down instead of squashing it.
+    if (f.overFloor && (n.y > 0 || gap < -6)) return;
     ball = ball - n * gap;
     // Bounce relative to the moving surface of the flipper.
     Vec r = p - f.pivot;
@@ -214,35 +378,36 @@ void Game::collideFlipper(const Flipper& f) {
     if (vn < 0) vel = vel - n * ((1 + FLIPPER_BOUNCE) * vn);
 }
 
-// Shove a ball that has come to rest anywhere but the lane or a raised flipper.
+// Shove a ball that has come to rest anywhere but on the plunger or flippers.
 void Game::unstick() {
-    bool resting = length(vel) < 15 && !ballInLane() && !prev.left && !prev.right;
+    bool resting = length(vel) < 15 && !ballInLane() && ball.y < 2560 && !prev.left && !prev.right;
     stillTime = resting ? stillTime + STEP : 0;
     if (stillTime > 1.5f) {
-        vel = {ball.x < 275 ? 150.0f : -150.0f, -250};
+        vel = {random() * 200, -250};
         stillTime = 0;
     }
 }
 
 Input Bot::think(const Game& g) {
     Input in;
-    if (g.over) return in;
     bool ready = g.ball.y > PLUNGER_Y - BALL_R - 2 && length(g.vel) < 30;
     if (!g.ballInLane()) {
         pullTime = 0;
     } else if (pullTime > 0 || ready) {
-        if (pullTime == 0) {
-            seed = seed * 1103515245u + 12345u;
-            pullGoal = 0.7f + 0.3f * ((seed >> 16) % 1000) / 1000;
-        }
+        if (pullTime == 0) pullGoal = 0.85f + 0.15f * nextRandom(seed) / 32768;
         pullTime += STEP;
         in.plunger = pullTime < pullGoal * PLUNGER_PULL_TIME;
-        if (pullTime > PLUNGER_PULL_TIME + 3) pullTime = 0;  // fell back: try again
+        if (pullTime > PLUNGER_PULL_TIME + 6) pullTime = 0;  // fell back: try again
     }
     for (int i = 0; i < 2; i++) {
-        float x = i ? 550 - g.ball.x : g.ball.x;
-        if (x > 185 && x < 285 && g.ball.y > 755 && g.ball.y < 830 && g.vel.y > 0) hold[i] = 0.15f;
-        hold[i] = std::max(0.0f, hold[i] - STEP);
+        hold[i] -= STEP;
+        float x = i ? mirror(g.ball).x : g.ball.x;
+        bool low = g.ball.y > 2575 && x > reach[i] && x < 290;
+        bool mid = g.ball.y > 1465 && g.ball.y < 1510 && x > 100 && x < 140;
+        if ((low || mid) && g.vel.y > -50 && hold[i] < -0.25f) {
+            hold[i] = 0.15f;
+            reach[i] = 195 + 85.0f * nextRandom(seed) / 32768;  // vary the next shot
+        }
     }
     in.left = hold[0] > 0;
     in.right = hold[1] > 0;

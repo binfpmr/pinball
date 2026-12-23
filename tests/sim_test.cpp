@@ -1,5 +1,6 @@
 // Plays the game without a window and checks that the physics stays sane.
 #include "game.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -14,7 +15,7 @@ static bool leavesLane(float pullFraction) {
     run(g, 0.5f, {});
     CHECK(g.ballInLane());
     run(g, pullFraction * PLUNGER_PULL_TIME, {.plunger = true});
-    for (int i = 0; i < 3 / STEP; i++) {
+    for (int i = 0; i < 8 / STEP; i++) {
         g.step({});
         if (g.ball.x < LANE_X) return true;
     }
@@ -22,45 +23,89 @@ static bool leavesLane(float pullFraction) {
     return false;
 }
 
+static void checkBall(const Game& g) {
+    CHECK(std::isfinite(g.ball.x) && std::isfinite(g.ball.y));
+    CHECK(g.ball.x > 30 && g.ball.x < 570 && g.ball.y > 30);
+    CHECK(g.escapes == 0);
+    if (g.ball.x < LANE_X) CHECK(g.ball.y < 2645);  // never below the flippers
+}
+
+// Drop balls on the main flippers while hammering the buttons in every pattern.
+static void checkFloor() {
+    unsigned seed = 7;
+    auto rnd = [&](int n) { seed = seed * 1103515245u + 12345u; return (int)((seed >> 16) % n); };
+    for (int n = 0; n < 300; n++) {
+        Game g;
+        g.ball = {175.0f + rnd(200), 2520};
+        g.vel = {rnd(1600) - 800.0f, (float)rnd(1500)};
+        Input in;
+        for (int i = 0; i < 5 / STEP; i++) {
+            if (rnd(100) == 0) in.left = !in.left;
+            if (rnd(100) == 0) in.right = !in.right;
+            g.step(in);
+            checkBall(g);
+        }
+    }
+}
+
+static void checkRails() {
+    for (const auto& r : Game().rails) {
+        bool falling = false;
+        for (size_t i = 1; i < r.pts.size(); i++) {
+            float dy = r.pts[i].y - r.pts[i - 1].y;
+            if (dy > 0.01f) falling = true;
+            CHECK(!falling || dy > -0.01f);  // no dips
+        }
+    }
+}
+
 // Usage: sim_test [first seed] [number of games]
 int main(int argc, char** argv) {
     const int first = argc > 1 ? std::atoi(argv[1]) : 1;
     const int GAMES = argc > 2 ? std::atoi(argv[2]) : 50;
-    CHECK(!leavesLane(0.3f));
-    CHECK(leavesLane(0.8f));
-    CHECK(leavesLane(1.0f));
+    constexpr float SECONDS = 180;  // the ball never drains, so stop by time
 
-    int hits[(int)Sfx::Count] = {};
-    double total = 0, totalTime = 0;
-    float topSpeed = 0, highest = TABLE_H;
+    CHECK(!leavesLane(0.3f));
+    CHECK(leavesLane(0.9f));
+    CHECK(leavesLane(1.0f));
+    checkRails();
+    checkFloor();
+
+    int hits[(int)Sfx::Count] = {}, hole[16] = {}, railIn[16] = {}, railDone[16] = {};
+    double total = 0;
+    float topSpeed = 0, longestQuiet = 0;
     for (int n = first; n < first + GAMES; n++) {
         Game g;
         Bot bot;
         bot.seed = n * 7919;
-        float t = 0;
-        bool flipped = false;
-        while (!g.over) {
+        float quiet = 0;
+        for (int i = 0; i < SECONDS / STEP; i++) {
+            int wasIn = g.inHole, wasOn = g.onRail, score = g.score;
             g.step(bot.think(g));
-            t += STEP;
-            CHECK(std::isfinite(g.ball.x) && std::isfinite(g.ball.y));
-            CHECK(g.ball.x > 30 && g.ball.x < 570 && g.ball.y > 30);
-            CHECK(t < 3600);  // a ball stuck for ever would trip this
+            checkBall(g);
+            if (g.inHole >= 0 && wasIn < 0) hole[g.inHole]++;
+            if (g.onRail >= 0 && wasOn < 0) railIn[g.onRail]++;
+            if (g.onRail < 0 && wasOn >= 0 && g.score > score) railDone[wasOn]++;
             for (auto& e : g.events) hits[(int)e.sfx]++;
             g.events.clear();
-            topSpeed = std::fmax(topSpeed, length(g.vel));
-            // How high do flipper shots get?
-            if (g.ball.y > 740 && g.ball.x < LANE_X) flipped = true;
-            if (g.ballInLane()) flipped = false;
-            if (flipped) highest = std::fmin(highest, g.ball.y);
+            topSpeed = std::max(topSpeed, length(g.vel));
+            quiet = g.score > score ? 0 : quiet + STEP;
+            longestQuiet = std::max(longestQuiet, quiet);
         }
         total += g.score;
-        totalTime += t;
     }
-    CHECK(hits[(int)Sfx::Bumper] && hits[(int)Sfx::Sling] && hits[(int)Sfx::Target]);
-    CHECK(highest < 300);  // flippers can reach the bumpers
-    std::printf("%d games ok: average score %.0f, %.0f s per game, top speed %.0f, flipper shots reach y=%.0f\n",
-                GAMES, total / GAMES, totalTime / GAMES, topSpeed, highest);
-    std::printf("per game: bumper %.1f, sling %.1f, target %.1f, bonus %.2f, wall %.1f\n",
-                hits[2] / (double)GAMES, hits[3] / (double)GAMES, hits[4] / (double)GAMES,
-                hits[5] / (double)GAMES, hits[1] / (double)GAMES);
+    std::printf("%d games: average score %.0f, top speed %.0f, longest time without scoring %.0f s\n",
+                GAMES, total / GAMES, topSpeed, longestQuiet);
+    std::printf("per game: bumper %.1f, sling %.1f, target %.1f, bonus %.2f\n",
+                hits[(int)Sfx::Bumper] / (double)GAMES, hits[(int)Sfx::Sling] / (double)GAMES,
+                hits[(int)Sfx::Target] / (double)GAMES, hits[(int)Sfx::Bonus] / (double)GAMES);
+    Game g;
+    std::printf("holes:");
+    for (size_t i = 0; i < g.holes.size(); i++) std::printf(" %d", hole[i]);
+    std::printf("; rails done/entered:");
+    for (size_t i = 0; i < g.rails.size(); i++) std::printf(" %d/%d", railDone[i], railIn[i]);
+    std::printf("\n");
+    for (size_t i = 0; i < g.holes.size(); i++) CHECK(hole[i] > 0);
+    for (size_t i = 0; i < g.rails.size(); i++) CHECK(railDone[i] > 0);
+    CHECK(longestQuiet < 60);  // nowhere to get stuck
 }

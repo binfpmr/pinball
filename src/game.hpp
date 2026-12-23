@@ -13,27 +13,30 @@ inline float dot(Vec a, Vec b) { return a.x * b.x + a.y * b.y; }
 inline float length(Vec a) { return std::sqrt(dot(a, a)); }
 
 // --- Tuning: change these to alter the feel of the table ---------------------
-constexpr float TABLE_W = 600, TABLE_H = 900;
+constexpr float TABLE_W = 600, TABLE_H = 2700;
 constexpr float STEP = 1.0f / 960;         // fixed physics step
-constexpr float GRAVITY = 900;
+constexpr float GRAVITY = 450;
 constexpr float MAX_SPEED = 2200;          // about 2.3 px per step: no tunnelling
 constexpr float BALL_R = 10;
 constexpr float WALL_R = 2;                // half thickness of walls
 constexpr float WALL_BOUNCE = 0.5f;
 constexpr float BUMPER_KICK = 650, SLING_KICK = 600;
 constexpr float KICK_SPREAD = 0.15f;       // random sideways part of each kick
-constexpr float FLIPPER_LEN = 88, FLIPPER_BOUNCE = 0.3f;
+constexpr float FLIPPER_BOUNCE = 0.3f;
 constexpr float FLIPPER_UP_SPEED = 14, FLIPPER_DOWN_SPEED = 10;  // rad/s
 constexpr float LANE_X = 520;              // wall between playfield and launch lane
 constexpr float LANE_TOP = 250;
-constexpr float PLUNGER_Y = 780;           // plunger head at rest
+constexpr float PLUNGER_Y = 2580;          // plunger head at rest
 constexpr float PLUNGER_TRAVEL = 60;
 constexpr float PLUNGER_PULL_TIME = 0.9f;  // seconds to pull all the way back
-constexpr float PLUNGER_OMEGA = 29;        // sqrt(k/m); launch speed = omega * pull
-constexpr int BALLS_PER_GAME = 3;
+constexpr float PLUNGER_OMEGA = 31;        // sqrt(k/m); launch speed = omega * pull
+constexpr float HOLE_MAX_SPEED = 900;      // a faster ball skips over a hole
+constexpr float HOLE_TIME = 1.2f;          // seconds spent inside a hole
+constexpr float HOLE_EJECT = 550;
+constexpr float RAIL_MIN_SPEED = 150;      // needed to enter a rail
 // -----------------------------------------------------------------------------
 
-enum class Kind { Wall, Sling, Target, Gate };
+enum class Kind { Wall, Sling, Target, Gate, Floor };
 
 struct Segment {
     Vec a, b;
@@ -45,23 +48,44 @@ struct Segment {
 struct Bumper {
     Vec pos;
     float r;
+    bool kicks = true;  // false: a plain post
     float flash = 0;
 };
 
 struct Flipper {
     Vec pivot;
+    float len, r0, r1;  // length, radius at the pivot and at the tip
     float rest, up;     // angles in radians
-    float angle, omega = 0;
-    Vec tip() const { return pivot + Vec{std::cos(angle), std::sin(angle)} * FLIPPER_LEN; }
-    // Thicker at the pivot than at the tip; t goes from 0 to 1.
-    static float radius(float t) { return 11 - 4 * t; }
+    bool overFloor;     // main flippers: the floor below holds the ball
+    float angle = rest, omega = 0;
+    Vec tip() const { return pivot + Vec{std::cos(angle), std::sin(angle)} * len; }
+    float radius(float t) const { return r0 + (r1 - r0) * t; }
+};
+
+constexpr int TO_SPRING = -1;
+
+struct Hole {
+    Vec pos;
+    float r;
+    int points;
+    int exit;           // index of the hole it comes out of, or TO_SPRING
+    float flash = 0;
+};
+
+// A raised track. The ball enters at the start, slides along it above
+// everything else, and leaves at the end, or rolls back if it is too slow.
+struct Rail {
+    std::vector<Vec> pts;
+    int points;
+    std::vector<float> dist;  // distance along the track of each point
+    float flash = 0;
 };
 
 struct Input {
     bool left = false, right = false, plunger = false;
 };
 
-enum class Sfx { Flipper, Wall, Bumper, Sling, Target, Bonus, Launch, Drain, GameOver, Count };
+enum class Sfx { Flipper, Wall, Bumper, Sling, Target, Bonus, Launch, Hole, Eject, Rail, RailDone, Count };
 
 struct Event {
     Sfx sfx;
@@ -71,42 +95,56 @@ struct Event {
 class Game {
 public:
     Game();
+    void newGame();
     void step(Input in);    // advance by STEP seconds
     bool ballInLane() const { return ball.x > LANE_X && ball.y > LANE_TOP; }
+    Vec focus() const;      // what the camera should look at
 
     Vec ball, vel;
     std::vector<Segment> segments;
     std::vector<Bumper> bumpers;
-    Flipper flippers[2];
-    float pull = 0;         // plunger offset from rest, 0..PLUNGER_TRAVEL
-    int score = 0, highScore = 0, ballsLeft = BALLS_PER_GAME;
-    bool over = false;
-    std::vector<Event> events;  // sounds to play; the caller clears it
+    std::vector<Flipper> flippers;  // even index: left button, odd: right
+    std::vector<Hole> holes;
+    std::vector<Rail> rails;
+    int inHole = -1, onRail = -1;   // index, or -1
+    float holeTime = 0;             // seconds since the ball went in
+    float pull = 0;                 // plunger offset from rest, 0..PLUNGER_TRAVEL
+    int score = 0, highScore = 0;
+    int escapes = 0;                // times the ball left the table; should stay 0
+    std::vector<Event> events;      // sounds to play; the caller clears it
 
 private:
-    void newGame();
+    void buildTable();
+    void addRail(const std::vector<Vec>& control, int points);
     void spawnBall();
     void movePlunger(bool held);
-    void moveFlipper(Flipper& f, bool held, bool pressed);
+    void moveFlipper(Flipper& f, bool held);
+    void moveInHole();
+    void moveOnRail();
     void collidePlunger();
     void collideSegment(Segment& s);
     void collideBumper(Bumper& b);
     void collideFlipper(const Flipper& f);
+    void enterHoles();
+    void enterRails();
     void hitTarget(Segment& s);
     void unstick();
     void kick(Vec n, float speed);
+    float random();         // -1..1
     void emit(Sfx s, float strength = 1) { events.push_back({s, strength}); }
 
     float plungerVel = 0;
     float stillTime = 0;
+    float railPos = 0, railVel = 0;
+    int leaving = -1;       // hole the ball was just ejected from
     unsigned seed = 1;
     Input prev;
 };
 
 // Simple computer player, used by the tests and by --demo.
 struct Bot {
-    float pullTime = 0, pullGoal = 0.8f;
-    float hold[2] = {0, 0};
+    float pullTime = 0, pullGoal = 0.9f;
+    float hold[2] = {0, 0}, reach[2] = {240, 240};
     unsigned seed = 1;
     Input think(const Game& g);
 };
