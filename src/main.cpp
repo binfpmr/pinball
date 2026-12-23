@@ -1,6 +1,7 @@
 #include "game.hpp"
 #include "raylib.h"
 #include "sounds.hpp"
+#include "unicorn.hpp"
 #include <algorithm>
 #include <cstring>
 
@@ -44,6 +45,7 @@ static void drawBall(const Game& g) {
     float r = BALL_R;
     if (g.inHole >= 0) r *= std::max(0.0f, 1 - g.holeTime / 0.3f);  // sinks in
     if (g.onRail >= 0) r *= 1.15f;                                  // closer to the eye
+    if (g.inHole < 0) DrawCircleV(v2(g.ball), r + 2, BLACK);        // stands out from the art
     DrawCircleV(v2(g.ball), r, WHITE);
 }
 
@@ -55,6 +57,10 @@ static void drawTable(const Game& g) {
     DrawTriangle({30, 2480}, {165, 2582}, {385, 2582}, CLOTH);
     DrawTriangle({30, 2480}, {385, 2582}, {LANE_X, 2480}, CLOTH);
     DrawTriangle({165, 2582}, {275, 2642}, {385, 2582}, CLOTH);
+
+    drawUnicorn({275, 1450}, 0.8f, {.body = {205, 185, 240, 255}, .ballOnHorn = true}, CLOTH);
+    drawUnicorn({165, 760}, 0.5f, {.body = {255, 175, 205, 255}}, CLOTH);
+    drawUnicorn({275, 2440}, 0.5f, {.body = {160, 220, 235, 255}, .flip = true}, CLOTH);
 
     for (const auto& h : g.holes) {
         Color c = h.flash > 0 ? WHITE : h.exit == TO_SPRING ? GOLD : VIOLET;

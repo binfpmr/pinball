@@ -50,5 +50,6 @@ yellow arrow; a ball that is too slow rolls back.
 - `src/game.*`: rules, table layout and physics, without raylib. The tuning
   constants are at the top of `game.hpp`.
 - `src/main.cpp`: window, input, drawing.
+- `src/unicorn.*`: the unicorns painted on the table.
 - `src/sounds.*`: sound effects, synthesised at start-up.
 - `tests/sim_test.cpp`: a bot plays 200 games. Run `ctest --test-dir build -j4`.
