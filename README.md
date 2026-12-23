@@ -11,7 +11,8 @@ connection: CMake downloads a prebuilt raylib 6.2 (Linux x86-64) into `build/`.
     cmake --build build -j4
     ./build/pinball
 
-`./build/pinball --demo` lets the computer play.
+`./build/pinball --demo` lets the computer play;
+`./build/pinball --fullscreen` starts in full screen.
 
 ## Controls
 
@@ -19,7 +20,9 @@ connection: CMake downloads a prebuilt raylib 6.2 (Linux x86-64) into `build/`.
 |--------------------|-------------------------------------------|
 | Left / A           | left flippers                             |
 | Right / D          | right flippers                            |
-| Space / Down       | hold to pull the spring, release to shoot |
+| Space              | ball on the spring: hold to pull, release to shoot; otherwise: all flippers |
+| Down               | spring only                               |
+| F / F11            | full screen on and off                    |
 | Tab (hold)         | show the whole table                      |
 | R                  | new game                                  |
 | Esc                | quit                                      |
@@ -34,7 +37,7 @@ drain, so a game lasts until you press R.
 | Bumper / slingshot            | 100 / 10                    |
 | Target                        | 500 (50 if already lit)     |
 | All ten targets               | 10000                       |
-| Hole                          | 300 to 2000, smaller = more |
+| Hole                          | 500 to 2000, smaller = more |
 | Ramp or rail, all the way     | 750 to 1500                 |
 
 A gold hole returns the ball to the spring; a violet one shoots it out of

@@ -126,7 +126,8 @@ static void drawHud(const Game& g) {
     DrawText(high, 588 - MeasureText(high, 20), 12, 20, GRAY);
     if (g.ballInLane() && g.ball.y > PLUNGER_Y - 30 && length(g.vel) < 100) {
         centered("hold SPACE, then release", 275, 490, 20, LIGHTGRAY);
-        centered("LEFT / RIGHT: flippers    R: new game", 275, 516, 20, LIGHTGRAY);
+        centered("LEFT / RIGHT / SPACE: flippers", 275, 516, 20, LIGHTGRAY);
+        centered("R: new game    F: full screen", 275, 542, 20, LIGHTGRAY);
     }
 }
 
@@ -147,10 +148,19 @@ struct Scroll {
     }
 };
 
-// Options:  --demo                    the computer plays
+static void toggleFullscreen() {
+    ToggleBorderlessWindowed();
+    if (IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) HideCursor();
+    else ShowCursor();
+}
+
+// Options:  --fullscreen              start in full screen (first option)
+//           --demo                    the computer plays
 //           --screenshot N [table]    demo for N seconds, save screenshot.png
 //                                     (of the whole table), quit
 int main(int argc, char** argv) {
+    bool fullscreen = argc > 1 && !std::strcmp(argv[1], "--fullscreen");
+    if (fullscreen) argc--, argv++;
     bool demo = argc > 1 && !std::strcmp(argv[1], "--demo");
     double shotAt = 0;
     if (argc > 2 && !std::strcmp(argv[1], "--screenshot")) demo = true, shotAt = TextToFloat(argv[2]);
@@ -161,6 +171,7 @@ int main(int argc, char** argv) {
     // Shrink the window if the view is too tall for this screen.
     if (int h = GetMonitorHeight(GetCurrentMonitor()) - 100; h > 300 && h < VIEW_H)
         SetWindowSize((int)(h * TABLE_W / VIEW_H), h);
+    if (fullscreen) toggleFullscreen();
     SetTargetFPS(120);
 
     {
@@ -170,9 +181,13 @@ int main(int argc, char** argv) {
         Scroll scroll;
         float pending = 0;
         while (!WindowShouldClose()) {
-            Input in{IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A),
-                     IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D),
-                     IsKeyDown(KEY_SPACE) || IsKeyDown(KEY_DOWN)};
+            // Space pulls the spring when the ball is in the launch lane, and
+            // moves all flippers otherwise.
+            bool space = IsKeyDown(KEY_SPACE), lane = game.ballInLane();
+            Input in{IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A) || (space && !lane),
+                     IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D) || (space && !lane),
+                     IsKeyDown(KEY_DOWN) || (space && lane)};
+            if (IsKeyPressed(KEY_F) || IsKeyPressed(KEY_F11)) toggleFullscreen();
             if (IsKeyPressed(KEY_R)) game.newGame();
             // Fixed physics steps, whatever the frame rate.
             float dt = std::min(GetFrameTime(), 0.05f);
