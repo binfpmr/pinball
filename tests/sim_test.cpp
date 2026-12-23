@@ -48,6 +48,24 @@ static void checkFloor() {
     }
 }
 
+// Every frog eats a ball next to it, naps, and the ball turns up elsewhere.
+static void checkFrogs() {
+    for (size_t i = 0; i < Game().frogs.size(); i++) {
+        Game g;
+        g.ball = g.frogs[i].mouth + Vec{0, -35};
+        g.step({});
+        CHECK(g.inFrog == (int)i);
+        run(g, FROG_TIME + 0.02f, {});
+        CHECK(!g.captured());
+        CHECK(length(g.ball - g.frogs[i].mouth) > 70);
+        CHECK(g.frogs[i].nap > 0);
+        g.ball = g.frogs[i].mouth;
+        g.vel = {};
+        run(g, 0.05f, {});
+        CHECK(g.inFrog != (int)i);  // not hungry
+    }
+}
+
 static void checkRails() {
     for (const auto& r : Game().rails) {
         bool falling = false;
@@ -70,8 +88,9 @@ int main(int argc, char** argv) {
     CHECK(leavesLane(1.0f));
     checkRails();
     checkFloor();
+    checkFrogs();
 
-    int hits[(int)Sfx::Count] = {}, hole[16] = {}, railIn[16] = {}, railDone[16] = {};
+    int hits[(int)Sfx::Count] = {}, hole[16] = {}, railIn[16] = {}, railDone[16] = {}, frog[16] = {};
     double total = 0;
     float topSpeed = 0, longestQuiet = 0;
     for (int n = first; n < first + GAMES; n++) {
@@ -80,10 +99,11 @@ int main(int argc, char** argv) {
         bot.seed = n * 7919;
         float quiet = 0;
         for (int i = 0; i < SECONDS / STEP; i++) {
-            int wasIn = g.inHole, wasOn = g.onRail, score = g.score;
+            int wasIn = g.inHole, wasOn = g.onRail, wasEaten = g.inFrog, score = g.score;
             g.step(bot.think(g));
             checkBall(g);
             if (g.inHole >= 0 && wasIn < 0) hole[g.inHole]++;
+            if (g.inFrog >= 0 && wasEaten < 0) frog[g.inFrog]++;
             if (g.onRail >= 0 && wasOn < 0) railIn[g.onRail]++;
             if (g.onRail < 0 && wasOn >= 0 && g.score > score) railDone[wasOn]++;
             for (auto& e : g.events) hits[(int)e.sfx]++;
@@ -104,7 +124,10 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < g.holes.size(); i++) std::printf(" %d", hole[i]);
     std::printf("; rails done/entered:");
     for (size_t i = 0; i < g.rails.size(); i++) std::printf(" %d/%d", railDone[i], railIn[i]);
+    std::printf("; frogs:");
+    for (size_t i = 0; i < g.frogs.size(); i++) std::printf(" %d", frog[i]);
     std::printf("\n");
+    for (size_t i = 0; i < g.frogs.size(); i++) CHECK(frog[i] > 0);
     for (size_t i = 0; i < g.holes.size(); i++) CHECK(hole[i] > 0);
     for (size_t i = 0; i < g.rails.size(); i++) CHECK(railDone[i] > 0);
     CHECK(longestQuiet < 60);  // nowhere to get stuck

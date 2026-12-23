@@ -16,3 +16,11 @@ struct OwlStyle {
     bool wink = false;
 };
 void drawOwl(Vector2 center, float scale, const OwlStyle& style, Color background);
+
+enum class FrogMood { Hungry, Open, Full };
+struct FrogStyle {
+    Color body, belly;
+    bool warts = false;  // a toad
+};
+// Centred on the mouth. Not blended with the background: it is part of the game.
+void drawFrog(Vector2 mouth, float scale, const FrogStyle& style, FrogMood mood);

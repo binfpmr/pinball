@@ -57,6 +57,13 @@ Sounds::Sounds() {
         return 0.5f * sine(slide(t, 200, 1000, 0.25f)) * decay(t, 12) + 0.3f * noise() * decay(t, 80); }));
     set(Sfx::Rail, make(0.5f, [](float t) {
         return 0.15f * noise() * decay(t, 6) + 0.2f * sine(slide(t, 300, 600, 0.5f)) * decay(t, 5); }));
+    set(Sfx::Tongue, make(0.22f, [](float t) {
+        return 0.45f * sine(slide(t, 250, 1600, 0.22f)) * decay(t, 7); }));
+    set(Sfx::Croak, make(0.55f, [](float t) {
+        // Two pulses of a low buzz chopped at 28 Hz.
+        float u = t < 0.22f ? t : t - 0.22f;
+        float chop = 0.5f + 0.5f * sine(28 * t);
+        return 0.45f * square(slide(u, 170, 105, 0.33f)) * chop * decay(u, 7); }));
     set(Sfx::RailDone, make(0.4f, [](float t) {
         return 0.25f * notes(t, {784, 1047, 1319}, 0.08f); }));
 }

@@ -33,6 +33,12 @@ constexpr float PLUNGER_OMEGA = 31;        // sqrt(k/m); launch speed = omega * 
 constexpr float HOLE_MAX_SPEED = 900;      // a faster ball skips over a hole
 constexpr float HOLE_TIME = 1.2f;          // seconds spent inside a hole
 constexpr float HOLE_EJECT = 550;
+constexpr float FROG_REACH = 48;           // how far a tongue goes
+constexpr float FROG_MAX_SPEED = 800;      // a faster ball gets away
+constexpr float FROG_OUT_TIME = 0.08f, FROG_PULL_TIME = 0.2f;  // tongue out and back
+constexpr float FROG_TIME = 1.5f;          // from the catch until the ball comes out
+constexpr float FROG_NAP = 15;             // seconds before it eats again
+constexpr int FROG_POINTS = 400;
 constexpr float RAIL_MIN_SPEED = 150;      // needed to enter a rail
 // -----------------------------------------------------------------------------
 
@@ -81,11 +87,17 @@ struct Rail {
     float flash = 0;
 };
 
+// Catches a ball near its mouth and sends it to a random hole or rail.
+struct Frog {
+    Vec mouth;
+    float nap = 0;      // seconds of sleep left after a meal
+};
+
 struct Input {
     bool left = false, right = false, plunger = false;
 };
 
-enum class Sfx { Flipper, Wall, Bumper, Sling, Target, Bonus, Launch, Hole, Eject, Rail, RailDone, Count };
+enum class Sfx { Flipper, Wall, Bumper, Sling, Target, Bonus, Launch, Hole, Eject, Rail, RailDone, Tongue, Croak, Count };
 
 struct Event {
     Sfx sfx;
@@ -98,6 +110,9 @@ public:
     void newGame();
     void step(Input in);    // advance by STEP seconds
     bool ballInLane() const { return ball.x > LANE_X && ball.y > LANE_TOP; }
+    bool captured() const { return inHole >= 0 || inFrog >= 0; }
+    bool swallowed() const { return inFrog >= 0 && frogTime > FROG_OUT_TIME + FROG_PULL_TIME; }
+    Vec tongueTip() const;  // valid while inFrog >= 0
     Vec focus() const;      // what the camera should look at
 
     Vec ball, vel;
@@ -106,7 +121,9 @@ public:
     std::vector<Flipper> flippers;  // even index: left button, odd: right
     std::vector<Hole> holes;
     std::vector<Rail> rails;
-    int inHole = -1, onRail = -1;   // index, or -1
+    std::vector<Frog> frogs;
+    int inHole = -1, onRail = -1, inFrog = -1;  // index, or -1
+    float frogTime = 0;             // seconds since the tongue shot out
     float holeTime = 0;             // seconds since the ball went in
     float pull = 0;                 // plunger offset from rest, 0..PLUNGER_TRAVEL
     int score = 0, highScore = 0;
@@ -120,6 +137,8 @@ private:
     void movePlunger(bool held);
     void moveFlipper(Flipper& f, bool held);
     void moveInHole();
+    void moveInFrog();
+    void leaveHole(int i);
     void moveOnRail();
     void collidePlunger();
     void collideSegment(Segment& s);
@@ -127,6 +146,7 @@ private:
     void collideFlipper(const Flipper& f);
     void enterHoles();
     void enterRails();
+    void enterFrogs();
     void hitTarget(Segment& s);
     void unstick();
     void kick(Vec n, float speed);
@@ -136,6 +156,8 @@ private:
     float plungerVel = 0;
     float stillTime = 0;
     float railPos = 0, railVel = 0;
+    Vec caughtAt;           // where the tongue got the ball
+    int frogExit = 0;       // hole index, or number of holes + rail index
     int leaving = -1;       // hole the ball was just ejected from
     unsigned seed = 1;
     Input prev;

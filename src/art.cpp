@@ -65,12 +65,13 @@ struct Pen {
     float scale;
     bool flip;
     Color background;
+    float fade = 0.25f;  // how much of the background shows through
 
     Vector2 map(Vector2 p) const {
         float x = (p.x - 150) * scale;
         return {center.x + (flip ? -x : x), center.y + (p.y - 150) * scale};
     }
-    Color tone(Color c) const { return mix(c, background, 0.25f); }
+    Color tone(Color c) const { return mix(c, background, fade); }
 
     void circle(Vector2 p, float r, Color c) const { DrawCircleV(map(p), r * scale, tone(c)); }
     void line(Vector2 a, Vector2 b, float w, Color c) const { DrawLineEx(map(a), map(b), w * scale, tone(c)); }
@@ -81,6 +82,14 @@ struct Pen {
     }
     void triangles(const Points& t, Color c) const {
         for (size_t i = 0; i + 2 < t.size(); i += 3) triangle(t[i], t[i + 1], t[i + 2], c);
+    }
+    void ellipse(Vector2 p, float rx, float ry, Color c) const {
+        constexpr int N = 32;
+        auto at = [&](int i) {
+            float a = 2 * PI * i / N;
+            return Vector2{p.x + rx * std::cos(a), p.y + ry * std::sin(a)};
+        };
+        for (int i = 0; i < N; i++) triangle(p, at(i), at(i + 1), c);
     }
     // A curved stroke whose radius goes from r0 to r1.
     void stroke(const Points& control, float r0, float r1, Color c) const {
@@ -254,4 +263,54 @@ void drawOwl(Vector2 center, float scale, const OwlStyle& style, Color backgroun
     }
     pen.triangle({134, 122}, {166, 122}, {150, 156}, gold);
     pen.triangle({150, 122}, {166, 122}, {150, 156}, {225, 130, 30, 255});
+}
+
+void drawFrog(Vector2 mouth, float scale, const FrogStyle& style, FrogMood mood) {
+    const Pen pen{mouth, scale, false, BLACK, 0};
+    const Color shade = mix(style.body, {10, 40, 40, 255}, 0.4f);
+    const Color ink{15, 25, 30, 255};
+    auto sides = [](Vector2 p, int side) { return side ? Vector2{300 - p.x, p.y} : p; };
+    const bool full = mood == FrogMood::Full, open = mood == FrogMood::Open;
+
+    for (int side = 0; side < 2; side++) {
+        pen.ellipse(sides({52, 232}, side), 44, 36, shade);  // folded hind legs
+        for (float dx : {-24.f, -8.f, 8.f})
+            pen.stroke({sides({52, 262}, side), sides({40 + dx, 280}, side)}, 7, 9, style.body);
+    }
+    // Body, fatter after a meal, and head.
+    pen.ellipse({150, 212}, full ? 104.0f : 86.0f, 66, shade);
+    pen.ellipse({150, 210}, full ? 100.0f : 82.0f, 63, style.body);
+    pen.ellipse({150, 218}, full ? 80.0f : 58.0f, 50, style.belly);
+    for (int side = 0; side < 2; side++) {
+        pen.stroke({sides({88, 210}, side), sides({84, 245}, side), sides({92, 268}, side)}, 14, 11, style.body);
+        for (float dx : {-16.f, 0.f, 16.f})
+            pen.stroke({sides({92, 266}, side), sides({92 + dx, 282}, side)}, 7, 8, style.body);
+        pen.circle(sides({88, 82}, side), 39, shade);
+    }
+    pen.ellipse({150, 140}, 114, 69, shade);
+    pen.ellipse({150, 138}, 110, 66, style.body);
+
+    for (int side = 0; side < 2; side++) {
+        Vector2 eye = sides({88, 80}, side);
+        pen.circle(eye, 35, style.body);
+        if (full) {
+            pen.stroke({{eye.x - 20, eye.y}, {eye.x, eye.y + 11}, {eye.x + 20, eye.y}}, 4, 4, ink);
+        } else {
+            pen.circle(eye, 26, {255, 240, 150, 255});
+            pen.ellipse(eye, 19, 10, ink);
+            pen.circle({eye.x + 7, eye.y - 5}, 5, WHITE);
+        }
+        pen.circle(sides({136, 112}, side), 4, ink);
+        pen.circle(sides({64, 146}, side), 13, mix(style.body, {255, 110, 120, 255}, 0.5f));
+    }
+    if (style.warts)
+        for (Vector2 w : {Vector2{126, 88}, {150, 98}, {174, 86}, {52, 122}, {246, 118}, {76, 196}, {226, 200}, {60, 226}, {242, 232}})
+            pen.circle(w, 7, shade);
+
+    if (open) {
+        pen.ellipse({150, 158}, 62, 36, ink);
+        pen.ellipse({150, 172}, 42, 18, {210, 60, 90, 255});
+    } else {
+        pen.stroke({{80, 146}, {112, 164}, {150, 169}, {188, 164}, {220, 146}}, 4, 4, ink);
+    }
 }

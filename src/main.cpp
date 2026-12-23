@@ -4,6 +4,7 @@
 #include "sounds.hpp"
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 
 constexpr float VIEW_H = 900;            // part of the table seen at once
 constexpr float SCROLL_GAIN = 4;         // higher: the view follows more tightly
@@ -41,7 +42,33 @@ static void drawRail(const Rail& r) {
     DrawLineEx(v2(p - d * 14 - n * 12), v2(p), 4, YELLOW);
 }
 
+static void drawFrogs(const Game& g) {
+    static const FrogStyle styles[] = {
+        {{90, 200, 80, 255}, {225, 245, 170, 255}},
+        {{165, 125, 75, 255}, {230, 210, 165, 255}, true},
+        {{50, 190, 160, 255}, {205, 250, 225, 255}},
+        {{240, 120, 60, 255}, {255, 225, 170, 255}},
+        {{135, 145, 70, 255}, {225, 225, 165, 255}, true},
+        {{150, 215, 60, 255}, {245, 250, 190, 255}},
+    };
+    for (int i = 0; i < (int)g.frogs.size(); i++) {
+        FrogMood mood = FrogMood::Hungry;
+        if (g.frogs[i].nap > 0 || (g.inFrog == i && g.swallowed())) mood = FrogMood::Full;
+        else if (g.inFrog == i) mood = FrogMood::Open;
+        drawFrog(v2(g.frogs[i].mouth), 0.26f, styles[i % std::size(styles)], mood);
+    }
+}
+
+static void drawTongue(const Game& g) {
+    if (g.inFrog < 0 || g.swallowed()) return;
+    const Color pink{255, 105, 140, 255};
+    Vec from = g.frogs[g.inFrog].mouth + Vec{0, 4}, tip = g.tongueTip();
+    DrawLineEx(v2(from), v2(tip), 7, pink);
+    DrawCircleV(v2(tip), 9, pink);
+}
+
 static void drawBall(const Game& g) {
+    if (g.swallowed()) return;
     float r = BALL_R;
     if (g.inHole >= 0) r *= std::max(0.0f, 1 - g.holeTime / 0.3f);  // sinks in
     if (g.onRail >= 0) r *= 1.15f;                                  // closer to the eye
@@ -68,6 +95,8 @@ static void drawTable(const Game& g) {
     drawOwl({128, 1175}, 0.30f, {{205, 80, 95, 255}, {255, 215, 195, 255}, green}, CLOTH);
     drawOwl({180, 1930}, 0.32f, {{130, 90, 200, 255}, {225, 205, 250, 255}, yellow, true}, CLOTH);
     drawOwl({425, 2210}, 0.27f, {{225, 140, 50, 255}, {255, 235, 185, 255}, green}, CLOTH);
+
+    drawFrogs(g);
 
     for (const auto& h : g.holes) {
         Color c = h.flash > 0 ? WHITE : h.exit == TO_SPRING ? GOLD : VIOLET;
@@ -127,6 +156,7 @@ static void drawTable(const Game& g) {
     }
 
     // Rails are above the table: the ball is either under or on them.
+    drawTongue(g);
     if (g.onRail < 0) drawBall(g);
     for (const auto& r : g.rails) drawRail(r);
     if (g.onRail >= 0) drawBall(g);
@@ -155,9 +185,9 @@ struct Scroll {
         y += std::clamp((want - y) * SCROLL_GAIN, -SCROLL_MAX, SCROLL_MAX) * dt;
         float lo = g.ball.y - VIEW_H + SCROLL_MARGIN, hi = g.ball.y - SCROLL_MARGIN;
         // Do not jump after a ball that has just come out somewhere else.
-        if (sawBall && g.inHole < 0) y = std::clamp(y, lo, hi);
+        if (sawBall && !g.captured()) y = std::clamp(y, lo, hi);
         y = std::clamp(y, 0.0f, TABLE_H - VIEW_H);
-        sawBall = g.inHole < 0 && g.ball.y > y && g.ball.y < y + VIEW_H;
+        sawBall = !g.captured() && g.ball.y > y && g.ball.y < y + VIEW_H;
     }
 };
 

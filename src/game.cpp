@@ -112,6 +112,8 @@ void Game::buildTable() {
         wall(mid - Vec{half, tilt}, mid + Vec{half, tilt});
     }
 
+    frogs = {{{455, 325}}, {{195, 602}}, {{445, 1190}}, {{405, 1725}}, {{115, 2235}}, {{275, 2150}}};
+
     // Two ramps up from the bottom, one up from the middle flippers, and a rail
     // down the left side. Each may rise once and then fall, but never dip:
     // a ball would swing in a dip for ever.
@@ -143,6 +145,7 @@ void Game::addRail(const std::vector<Vec>& c, int points) {
 void Game::newGame() {
     score = 0;
     for (auto& s : segments) s.lit = false;
+    for (auto& f : frogs) f.nap = 0;
     spawnBall();
 }
 
@@ -150,10 +153,21 @@ void Game::spawnBall() {
     ball = {(LANE_X + 570) / 2, PLUNGER_Y - BALL_R};
     vel = {};
     stillTime = 0;
-    inHole = onRail = leaving = -1;
+    inHole = onRail = inFrog = leaving = -1;
+}
+
+Vec Game::tongueTip() const {
+    Vec mouth = frogs[inFrog].mouth;
+    float out = frogTime < FROG_OUT_TIME ? frogTime / FROG_OUT_TIME
+                                         : 1 - (frogTime - FROG_OUT_TIME) / FROG_PULL_TIME;
+    return mouth + (caughtAt - mouth) * std::clamp(out, 0.0f, 1.0f);
 }
 
 Vec Game::focus() const {
+    if (inFrog >= 0 && frogTime > 0.6f) {
+        int n = (int)holes.size();
+        return frogExit < n ? holes[frogExit].pos : rails[frogExit - n].pts[0];
+    }
     if (inHole < 0 || holeTime < 0.3f) return ball;
     int exit = holes[inHole].exit;
     return exit == TO_SPRING ? Vec{545, PLUNGER_Y} : holes[exit].pos;
@@ -167,6 +181,7 @@ void Game::step(Input in) {
     fade(bumpers);
     fade(holes);
     fade(rails);
+    for (auto& f : frogs) f.nap = std::max(0.0f, f.nap - STEP);
 
     if ((in.left && !prev.left) || (in.right && !prev.right)) emit(Sfx::Flipper);
     for (size_t i = 0; i < flippers.size(); i++) moveFlipper(flippers[i], i % 2 ? in.right : in.left);
@@ -175,6 +190,8 @@ void Game::step(Input in) {
 
     if (inHole >= 0) {
         moveInHole();
+    } else if (inFrog >= 0) {
+        moveInFrog();
     } else if (onRail >= 0) {
         moveOnRail();
     } else {
@@ -189,6 +206,7 @@ void Game::step(Input in) {
         unstick();
         enterHoles();
         if (inHole < 0) enterRails();
+        if (inHole < 0 && onRail < 0) enterFrogs();
 
         if (ball.y > TABLE_H || ball.y < 0 || ball.x < 0 || ball.x > TABLE_W) {
             escapes++;
@@ -221,14 +239,59 @@ void Game::moveInHole() {
     holeTime += STEP;
     if (holeTime < HOLE_TIME) return;
     int exit = holes[inHole].exit;
+    if (exit == TO_SPRING) {
+        emit(Sfx::Eject);
+        return spawnBall();
+    }
+    leaveHole(exit);
+}
+
+void Game::leaveHole(int exit) {
     emit(Sfx::Eject);
-    if (exit == TO_SPRING) return spawnBall();
     inHole = -1;
     leaving = exit;
     holes[exit].flash = 0.3f;
     ball = holes[exit].pos;
     float a = rad(50) * random();  // downwards: there is a wall above
     vel = Vec{std::sin(a), std::cos(a)} * HOLE_EJECT;
+}
+
+void Game::enterFrogs() {
+    if (ballInLane() || length(vel) > FROG_MAX_SPEED) return;
+    for (int i = 0; i < (int)frogs.size(); i++) {
+        if (frogs[i].nap > 0 || length(ball - frogs[i].mouth) > FROG_REACH) continue;
+        inFrog = i;
+        frogTime = 0;
+        caughtAt = ball;
+        vel = {};
+        int exits = (int)(holes.size() + rails.size());
+        frogExit = nextRandom(seed) * exits / 32768;
+        score += FROG_POINTS;
+        emit(Sfx::Tongue);
+        return;
+    }
+}
+
+void Game::moveInFrog() {
+    bool before = swallowed();
+    frogTime += STEP;
+    if (swallowed() && !before) emit(Sfx::Croak);
+    if (frogTime >= FROG_OUT_TIME) ball = tongueTip();  // stuck to the tongue
+    if (frogTime < FROG_TIME) return;
+
+    frogs[inFrog].nap = FROG_NAP;
+    inFrog = -1;
+    int n = (int)holes.size();
+    if (frogExit < n) return leaveHole(frogExit);
+    // Shoot up the rail, fast enough to get over its highest point.
+    onRail = frogExit - n;
+    const auto& pts = rails[onRail].pts;
+    float top = pts[0].y;
+    for (Vec p : pts) top = std::min(top, p.y);
+    railPos = 0;
+    railVel = 250 + std::sqrt(2 * GRAVITY * (pts[0].y - top));
+    ball = pts[0];
+    emit(Sfx::Eject);
 }
 
 void Game::enterRails() {
