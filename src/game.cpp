@@ -33,15 +33,15 @@ void Game::buildTable() {
     };
 
     // Outer walls and the arch over the top.
-    wall({30, 300}, {30, 2480}, Kind::Outline);
-    wall({570, 300}, {570, 2670}, Kind::Outline);
-    wall({LANE_X, LANE_TOP}, {LANE_X, 2670}, Kind::Outline);
+    wall({30, 300}, {30, 2480});
+    wall({570, 300}, {570, 2670});
+    wall({LANE_X, LANE_TOP}, {LANE_X, 2670});
     constexpr int N = 48;
     auto arch = [](int i) {
         float a = PI_F + PI_F * i / N;
         return Vec{300 + 270 * std::cos(a), 300 + 270 * std::sin(a)};
     };
-    for (int i = 0; i < N; i++) wall(arch(i), arch(i + 1), Kind::Outline);
+    for (int i = 0; i < N; i++) wall(arch(i), arch(i + 1));
 
     // One-way gate: lets the ball out of the launch lane but not back in.
     wall({LANE_X, LANE_TOP}, {LANE_X, 145}, Kind::Gate);
@@ -51,7 +51,7 @@ void Game::buildTable() {
 
     // Main flippers. The tips touch, and a fixed floor just under the resting
     // flippers keeps the ball in play even when only one of them is raised.
-    both({30, 2480}, {165, 2582}, Kind::Outline);
+    both({30, 2480}, {165, 2582});
     constexpr float REST = rad(28), UP = rad(-30), LEN = 117;
     Vec pivot{165, 2590};
     flippers.push_back({pivot, LEN, 11, 7, REST, UP, true});

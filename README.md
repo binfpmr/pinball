@@ -48,7 +48,7 @@ below or from the side. A ball that is too fast skips over holes. Enter ramps at
 yellow arrow; a ball that is too slow rolls back.
 
 Six frogs and toads sleep on the table. A slow ball passes through them. A hard,
-head-on hit bounces off and wakes them all for 15 seconds. While awake, they catch a ball
+head-on hit bounces off and wakes them all for 10 seconds. While awake, they catch a ball
 that comes close to their mouths, unless it is very fast. It comes out of a
 random hole or ramp, and the frog that ate it goes back to sleep.
 

@@ -13,7 +13,8 @@ constexpr float SCROLL_GAIN = 4;         // higher: the view follows more tightl
 constexpr float SCROLL_MAX = 1500;       // px/s
 constexpr float SCROLL_MARGIN = 60;      // keep the ball this far inside the view
 
-constexpr Color CLOTH{14, 26, 64, 255};  // table surface
+constexpr Color CLOTH{14, 26, 64, 255};        // table surface
+constexpr Color CLOTH_FLASH{36, 66, 150, 255};  // at the peak of a flash
 
 static Vector2 v2(Vec v) { return {v.x, v.y}; }
 
@@ -79,25 +80,34 @@ static void drawBall(const Game& g) {
     DrawCircleV(v2(g.ball), r, WHITE);
 }
 
-static void drawTable(const Game& g) {
-    // The surface: arch, playfield, launch lane, and the funnel to the flippers.
-    DrawCircleSector({300, 300}, 270, 180, 360, 96, CLOTH);
-    DrawRectangleRec({30, 300, LANE_X - 30, 2180}, CLOTH);
-    DrawRectangleRec({LANE_X, 300, 570 - LANE_X, 2370}, CLOTH);
-    DrawTriangle({30, 2480}, {165, 2582}, {385, 2582}, CLOTH);
-    DrawTriangle({30, 2480}, {385, 2582}, {LANE_X, 2480}, CLOTH);
-    DrawTriangle({165, 2582}, {275, 2642}, {385, 2582}, CLOTH);
+// Three soft pulses, each weaker than the last, when the frogs wake up.
+static Color clothColor(const Game& g) {
+    float left = g.wakeFlash / WAKE_FLASH;  // 1 at the start, 0 when over
+    float k = left * (0.5f - 0.5f * std::cos(2 * PI * 3 * left));
+    auto mix = [k](int a, int b) { return (unsigned char)(a + (b - a) * k); };
+    return {mix(CLOTH.r, CLOTH_FLASH.r), mix(CLOTH.g, CLOTH_FLASH.g), mix(CLOTH.b, CLOTH_FLASH.b), 255};
+}
 
-    drawUnicorn({275, 1450}, 0.8f, {.body = {205, 185, 240, 255}, .ballOnHorn = true}, CLOTH);
-    drawUnicorn({165, 760}, 0.5f, {.body = {255, 175, 205, 255}}, CLOTH);
-    drawUnicorn({275, 2440}, 0.5f, {.body = {160, 220, 235, 255}, .flip = true}, CLOTH);
+static void drawTable(const Game& g) {
+    const Color cloth = clothColor(g);
+    // The surface: arch, playfield, launch lane, and the funnel to the flippers.
+    DrawCircleSector({300, 300}, 270, 180, 360, 96, cloth);
+    DrawRectangleRec({30, 300, LANE_X - 30, 2180}, cloth);
+    DrawRectangleRec({LANE_X, 300, 570 - LANE_X, 2370}, cloth);
+    DrawTriangle({30, 2480}, {165, 2582}, {385, 2582}, cloth);
+    DrawTriangle({30, 2480}, {385, 2582}, {LANE_X, 2480}, cloth);
+    DrawTriangle({165, 2582}, {275, 2642}, {385, 2582}, cloth);
+
+    drawUnicorn({275, 1450}, 0.8f, {.body = {205, 185, 240, 255}, .ballOnHorn = true}, cloth);
+    drawUnicorn({165, 760}, 0.5f, {.body = {255, 175, 205, 255}}, cloth);
+    drawUnicorn({275, 2440}, 0.5f, {.body = {160, 220, 235, 255}, .flip = true}, cloth);
 
     const Color yellow{255, 220, 60, 255}, orange{255, 150, 50, 255}, green{120, 235, 120, 255};
-    drawOwl({275, 155}, 0.40f, {{150, 95, 60, 255}, {240, 210, 165, 255}, yellow}, CLOTH);
-    drawOwl({410, 820}, 0.28f, {{60, 165, 165, 255}, {200, 240, 225, 255}, orange}, CLOTH);
-    drawOwl({128, 1175}, 0.30f, {{205, 80, 95, 255}, {255, 215, 195, 255}, green}, CLOTH);
-    drawOwl({180, 1930}, 0.32f, {{130, 90, 200, 255}, {225, 205, 250, 255}, yellow, true}, CLOTH);
-    drawOwl({425, 2210}, 0.27f, {{225, 140, 50, 255}, {255, 235, 185, 255}, green}, CLOTH);
+    drawOwl({275, 155}, 0.40f, {{150, 95, 60, 255}, {240, 210, 165, 255}, yellow}, cloth);
+    drawOwl({410, 820}, 0.28f, {{60, 165, 165, 255}, {200, 240, 225, 255}, orange}, cloth);
+    drawOwl({128, 1175}, 0.30f, {{205, 80, 95, 255}, {255, 215, 195, 255}, green}, cloth);
+    drawOwl({180, 1930}, 0.32f, {{130, 90, 200, 255}, {225, 205, 250, 255}, yellow, true}, cloth);
+    drawOwl({425, 2210}, 0.27f, {{225, 140, 50, 255}, {255, 235, 185, 255}, green}, cloth);
 
     drawFrogs(g);
 
@@ -108,16 +118,11 @@ static void drawTable(const Game& g) {
         centered(TextFormat("%d", h.points), h.pos.x, h.pos.y + h.r + 6, 10, c);
     }
 
-    // Four slow flashes when the frogs wake up.
-    const bool flash = std::fmod(g.wakeFlash, WAKE_FLASH / 4) > WAKE_FLASH / 8;
     for (const auto& s : g.segments) {
         Color c = LIGHTGRAY;
         float w = 2 * WALL_R;
         switch (s.kind) {
             case Kind::Wall: break;
-            case Kind::Outline:
-                if (flash) c = Color{170, 255, 60, 255}, w = 10;
-                break;
             case Kind::Gate: c = DARKGRAY; w = 2; break;
             case Kind::Floor: c = Color{60, 60, 60, 255}; w = 3; break;
             case Kind::Sling: c = s.flash > 0 ? WHITE : ORANGE; w = 6; break;
@@ -127,7 +132,7 @@ static void drawTable(const Game& g) {
                 break;
         }
         DrawLineEx(v2(s.a), v2(s.b), w, c);
-        if (s.kind == Kind::Wall || s.kind == Kind::Outline) {  // round the joints
+        if (s.kind == Kind::Wall) {  // round the joints
             DrawCircleV(v2(s.a), w / 2, c);
             DrawCircleV(v2(s.b), w / 2, c);
         }
