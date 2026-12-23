@@ -1,7 +1,7 @@
+#include "art.hpp"
 #include "game.hpp"
 #include "raylib.h"
 #include "sounds.hpp"
-#include "unicorn.hpp"
 #include <algorithm>
 #include <cstring>
 
@@ -61,6 +61,13 @@ static void drawTable(const Game& g) {
     drawUnicorn({275, 1450}, 0.8f, {.body = {205, 185, 240, 255}, .ballOnHorn = true}, CLOTH);
     drawUnicorn({165, 760}, 0.5f, {.body = {255, 175, 205, 255}}, CLOTH);
     drawUnicorn({275, 2440}, 0.5f, {.body = {160, 220, 235, 255}, .flip = true}, CLOTH);
+
+    const Color yellow{255, 220, 60, 255}, orange{255, 150, 50, 255}, green{120, 235, 120, 255};
+    drawOwl({275, 155}, 0.40f, {{150, 95, 60, 255}, {240, 210, 165, 255}, yellow}, CLOTH);
+    drawOwl({410, 820}, 0.28f, {{60, 165, 165, 255}, {200, 240, 225, 255}, orange}, CLOTH);
+    drawOwl({128, 1175}, 0.30f, {{205, 80, 95, 255}, {255, 215, 195, 255}, green}, CLOTH);
+    drawOwl({180, 1930}, 0.32f, {{130, 90, 200, 255}, {225, 205, 250, 255}, yellow, true}, CLOTH);
+    drawOwl({425, 2210}, 0.27f, {{225, 140, 50, 255}, {255, 235, 185, 255}, green}, CLOTH);
 
     for (const auto& h : g.holes) {
         Color c = h.flash > 0 ? WHITE : h.exit == TO_SPRING ? GOLD : VIOLET;

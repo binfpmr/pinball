@@ -1,4 +1,4 @@
-#include "unicorn.hpp"
+#include "art.hpp"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -199,4 +199,59 @@ void drawUnicorn(Vector2 center, float scale, const UnicornStyle& style, Color b
     pen.circle({228, 132}, 6, {255, 130, 170, 255});
     pen.circle({255, 134}, 2, ink);
     pen.stroke({{256, 144}, {249, 145}, {243, 140}}, 1.2f, 1.2f, ink);
+}
+
+void drawOwl(Vector2 center, float scale, const OwlStyle& style, Color background) {
+    // Clockwise, starting at the dip between the ear tufts.
+    static const Points outline = smooth({
+        {150, 48}, {190, 42}, {232, 14}, {234, 62}, {244, 110}, {250, 165}, {234, 222}, {195, 256},
+        {150, 264}, {105, 256}, {66, 222}, {50, 165}, {56, 110}, {66, 62}, {68, 14}, {110, 42}}, true, 6);
+    static const Points shape = triangulate(outline);
+    static const Points wing = triangulate(smooth({
+        {60, 128}, {82, 150}, {90, 190}, {74, 228}, {48, 250}, {34, 205}, {42, 160}}, true, 6));
+
+    const Pen pen{center, scale, false, background};
+    const Color shade = mix(style.body, {30, 20, 70, 255}, 0.35f);
+    const Color ink{25, 15, 50, 255}, gold{255, 180, 50, 255};
+    auto sides = [](Vector2 p, int side) { return side ? Vector2{300 - p.x, p.y} : p; };
+
+    // Branch, with a leaf at each end.
+    pen.stroke({{20, 272}, {100, 266}, {200, 272}, {282, 264}}, 8, 6, {150, 95, 55, 255});
+    pen.stroke({{278, 262}, {290, 250}, {296, 238}}, 9, 2, {80, 200, 100, 255});
+    pen.stroke({{24, 270}, {12, 258}, {4, 248}}, 9, 2, {80, 200, 100, 255});
+
+    pen.triangles(shape, style.body);
+    for (size_t i = 0; i < outline.size(); i++)
+        pen.line(outline[i], outline[(i + 1) % outline.size()], 5, shade);
+
+    // Belly with rows of feathers.
+    for (int i = 0; i <= 10; i++) pen.circle({150, 178 + i * 3.0f}, 54, style.belly);
+    for (int row = 0; row < 4; row++) {
+        int n = row % 2 ? 2 : 3;
+        for (int i = 0; i < n; i++) {
+            float x = 150 + (i - (n - 1) / 2.0f) * 30, y = 168 + row * 20;
+            pen.line({x - 9, y}, {x, y + 9}, 5, style.body);
+            pen.line({x, y + 9}, {x + 9, y}, 5, style.body);
+        }
+    }
+
+    for (int side = 0; side < 2; side++) {
+        for (size_t i = 0; i + 2 < wing.size(); i += 3)
+            pen.triangle(sides(wing[i], side), sides(wing[i + 1], side), sides(wing[i + 2], side), shade);
+        for (float dx : {-14.f, 0.f, 14.f})  // toes
+            pen.stroke({sides({118 + dx * 0.5f, 254}, side), sides({118 + dx, 276}, side)}, 6, 5, gold);
+
+        Vector2 eye = sides({106, 104}, side);
+        pen.circle(eye, 45, style.belly);
+        if (style.wink && side) {
+            pen.stroke({{eye.x - 24, eye.y - 2}, {eye.x, eye.y + 12}, {eye.x + 24, eye.y - 2}}, 4, 4, ink);
+            continue;
+        }
+        pen.circle(eye, 34, style.eyes);
+        pen.circle(eye, 20, ink);
+        pen.circle({eye.x + 7, eye.y - 8}, 7, WHITE);
+        pen.circle({eye.x - 7, eye.y + 8}, 3.5f, WHITE);
+    }
+    pen.triangle({134, 122}, {166, 122}, {150, 156}, gold);
+    pen.triangle({150, 122}, {166, 122}, {150, 156}, {225, 130, 30, 255});
 }

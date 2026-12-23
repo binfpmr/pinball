@@ -21,7 +21,7 @@ find_package(Threads REQUIRED)
 add_library(game STATIC src/game.cpp)
 target_include_directories(game PUBLIC src)
 
-add_executable(pinball src/main.cpp src/sounds.cpp src/unicorn.cpp)
+add_executable(pinball src/main.cpp src/sounds.cpp src/art.cpp)
 target_include_directories(pinball SYSTEM PRIVATE ${raylib_bin_SOURCE_DIR}/include)
 target_link_libraries(pinball PRIVATE game ${raylib_bin_SOURCE_DIR}/lib/libraylib.a
                       Threads::Threads ${CMAKE_DL_LIBS} m
