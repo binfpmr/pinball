@@ -38,7 +38,8 @@ drain, so a game lasts until you press R.
 | Ramp or rail, all the way     | 750 to 1500                 |
 
 A gold hole returns the ball to the spring; a violet one shoots it out of
-another hole. A ball that is too fast skips over holes. Enter ramps at the
+another hole. The wall above each hole keeps falling balls out, so aim from
+below or from the side. A ball that is too fast skips over holes. Enter ramps at the
 yellow arrow; a ball that is too slow rolls back.
 
 ## Code

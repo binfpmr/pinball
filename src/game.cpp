@@ -61,11 +61,11 @@ void Game::buildTable() {
     to = from + (to - from) * ((275 - from.x) / (to.x - from.x));
     both(from, to, Kind::Floor);
 
-    // Small flippers half-way up, at the sides.
+    // A second pair, the same size, half-way up at the sides.
     both({30, 1440}, {80, 1475});
     pivot = {80, 1483};
-    flippers.push_back({pivot, 62, 8, 5, REST, UP, false});
-    flippers.push_back({mirror(pivot), 62, 8, 5, PI_F - REST, PI_F - UP, false});
+    flippers.push_back({pivot, LEN, 11, 7, REST, UP, false});
+    flippers.push_back({mirror(pivot), LEN, 11, 7, PI_F - REST, PI_F - UP, false});
 
     // Slingshots; the side facing the middle kicks.
     both({95, 2390}, {95, 2468});
@@ -99,15 +99,20 @@ void Game::buildTable() {
     post(350, 2240, 7);
 
     holes = {
-        {{360, 700}, 14, 2000, 3},
-        {{170, 760}, 20, 750, 4},
+        {{360, 700}, 14, 2000, 2},
         {{275, 1120}, 26, 300, TO_SPRING},
-        {{275, 1700}, 22, 500, 1},
+        {{275, 1700}, 22, 500, 0},
         {{385, 1870}, 14, 2000, TO_SPRING},
-        {{170, 1950}, 26, 300, 0},
     };
+    // A short wall above each hole keeps falling balls out. It slopes, so that
+    // the ball rolls off, towards the middle of the table.
+    for (const auto& h : holes) {
+        float half = h.r + 8, tilt = h.pos.x > 275 ? -8.0f : 8.0f;
+        Vec mid = h.pos - Vec{0, h.r + 2 * BALL_R + 4};
+        wall(mid - Vec{half, tilt}, mid + Vec{half, tilt});
+    }
 
-    // Two ramps up from the bottom, one up from the small flippers, and a rail
+    // Two ramps up from the bottom, one up from the middle flippers, and a rail
     // down the left side. Each may rise once and then fall, but never dip:
     // a ball would swing in a dip for ever.
     addRail({{120, 2130}, {98, 2000}, {90, 1800}, {115, 1600}, {190, 1400}, {300, 1290}, {405, 1315}, {450, 1400}}, 1500);
@@ -222,8 +227,8 @@ void Game::moveInHole() {
     leaving = exit;
     holes[exit].flash = 0.3f;
     ball = holes[exit].pos;
-    float a = rad(50) * random();
-    vel = Vec{std::sin(a), -std::cos(a)} * HOLE_EJECT;
+    float a = rad(50) * random();  // downwards: there is a wall above
+    vel = Vec{std::sin(a), std::cos(a)} * HOLE_EJECT;
 }
 
 void Game::enterRails() {
@@ -403,7 +408,7 @@ Input Bot::think(const Game& g) {
         hold[i] -= STEP;
         float x = i ? mirror(g.ball).x : g.ball.x;
         bool low = g.ball.y > 2575 && x > reach[i] && x < 290;
-        bool mid = g.ball.y > 1465 && g.ball.y < 1510 && x > 100 && x < 140;
+        bool mid = g.ball.y > 1465 && g.ball.y < 1530 && x > 110 && x < 190;
         if ((low || mid) && g.vel.y > -50 && hold[i] < -0.25f) {
             hold[i] = 0.15f;
             reach[i] = 195 + 85.0f * nextRandom(seed) / 32768;  // vary the next shot
