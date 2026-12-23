@@ -9,6 +9,8 @@ constexpr float SCROLL_GAIN = 4;         // higher: the view follows more tightl
 constexpr float SCROLL_MAX = 1500;       // px/s
 constexpr float SCROLL_MARGIN = 60;      // keep the ball this far inside the view
 
+constexpr Color CLOTH{14, 26, 64, 255};  // table surface
+
 static Vector2 v2(Vec v) { return {v.x, v.y}; }
 
 static void centered(const char* text, float cx, float y, int size, Color c) {
@@ -46,6 +48,14 @@ static void drawBall(const Game& g) {
 }
 
 static void drawTable(const Game& g) {
+    // The surface: arch, playfield, launch lane, and the funnel to the flippers.
+    DrawCircleSector({300, 300}, 270, 180, 360, 96, CLOTH);
+    DrawRectangleRec({30, 300, LANE_X - 30, 2180}, CLOTH);
+    DrawRectangleRec({LANE_X, 300, 570 - LANE_X, 2370}, CLOTH);
+    DrawTriangle({30, 2480}, {165, 2582}, {385, 2582}, CLOTH);
+    DrawTriangle({30, 2480}, {385, 2582}, {LANE_X, 2480}, CLOTH);
+    DrawTriangle({165, 2582}, {275, 2642}, {385, 2582}, CLOTH);
+
     for (const auto& h : g.holes) {
         Color c = h.flash > 0 ? WHITE : h.exit == TO_SPRING ? GOLD : VIOLET;
         DrawCircleV(v2(h.pos), h.r + 3, c);
