@@ -125,8 +125,8 @@ static void drawHud(const Game& g) {
     const char* high = TextFormat("HI %06d", g.highScore);
     DrawText(high, 588 - MeasureText(high, 20), 12, 20, GRAY);
     if (g.ballInLane() && g.ball.y > PLUNGER_Y - 30 && length(g.vel) < 100) {
-        centered("hold SPACE, then release", 275, 300, 20, GRAY);
-        centered("LEFT / RIGHT: flippers    R: new game", 275, 326, 20, GRAY);
+        centered("hold SPACE, then release", 275, 490, 20, LIGHTGRAY);
+        centered("LEFT / RIGHT: flippers    R: new game", 275, 516, 20, LIGHTGRAY);
     }
 }
 
