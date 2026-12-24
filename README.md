@@ -43,16 +43,20 @@ Microsoft Visual C++ Redistributable (x64), which most already have.
 
 ## Controls
 
-| Key                | Action                                    |
-|--------------------|-------------------------------------------|
-| Left / A           | left flippers                             |
-| Right / D          | right flippers                            |
-| Space              | ball on the spring: hold to pull, release to shoot; otherwise: all flippers |
-| Down               | spring only                               |
-| F / F11            | full screen on and off                    |
-| Tab (hold)         | show the whole table                      |
-| R                  | new game                                  |
-| Esc                | quit                                      |
+| Action                   | Keyboard  | Xbox gamepad               |
+|--------------------------|-----------|----------------------------|
+| Left flippers            | Left, A   | LB, LT, D-pad left         |
+| Right flippers           | Right, D  | RB, RT, B, D-pad right     |
+| Shoot, or both flippers  | Space     | A                          |
+| Spring only              | Down      | D-pad down                 |
+| Show the whole table     | Tab       | Y                          |
+| New game                 | R         | Menu                       |
+| Full screen on and off   | F, F11    | View                       |
+| Quit                     | Esc       |                            |
+
+Hold Space or A to pull the spring while the ball is on it, and release to
+shoot. Once the ball is in play, the same button moves all flippers. A gamepad
+can be plugged in at any time.
 
 The table is three screens high and the view follows the ball. The ball cannot
 drain, so a game lasts until you press R.
@@ -85,6 +89,7 @@ random hole or ramp, and the frog that ate it goes back to sleep.
   constants are at the top of `game.hpp`.
 - `src/main.cpp`: window, input, drawing.
 - `src/art.*`: drawings of the unicorns, owls and frogs.
+- `src/controls.*`: keyboard and gamepad.
 - `src/fullscreen.*`: switching full screen on and off.
 - `src/sounds.*`: sound effects, synthesised at start-up.
 - `tests/sim_test.cpp`: a bot plays 200 games. Run

@@ -1,4 +1,5 @@
 #include "art.hpp"
+#include "controls.hpp"
 #include "fullscreen.hpp"
 #include "game.hpp"
 #include "raylib.h"
@@ -181,9 +182,10 @@ static void drawHud(const Game& g) {
     const char* high = TextFormat("HI %06d", g.highScore);
     DrawText(high, 588 - MeasureText(high, 20), 12, 20, GRAY);
     if (g.ballInLane() && g.ball.y > PLUNGER_Y - 30 && length(g.vel) < 100) {
-        centered("hold SPACE, then release", 275, 490, 20, LIGHTGRAY);
-        centered("LEFT / RIGHT / SPACE: flippers", 275, 516, 20, LIGHTGRAY);
-        centered("R: new game    F: full screen", 275, 542, 20, LIGHTGRAY);
+        bool pad = gamepadConnected();
+        centered(pad ? "hold A, then release" : "hold SPACE, then release", 275, 490, 20, LIGHTGRAY);
+        centered(pad ? "LB / RB / A: flippers" : "LEFT / RIGHT / SPACE: flippers", 275, 516, 20, LIGHTGRAY);
+        centered(pad ? "MENU: new game    VIEW: full screen" : "R: new game    F: full screen", 275, 542, 20, LIGHTGRAY);
     }
 }
 
@@ -232,24 +234,19 @@ int main(int argc, char** argv) {
         Scroll scroll;
         float pending = 0;
         while (!WindowShouldClose()) {
-            // Space pulls the spring when the ball is in the launch lane, and
-            // moves all flippers otherwise.
-            bool space = IsKeyDown(KEY_SPACE), lane = game.ballInLane();
-            Input in{IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A) || (space && !lane),
-                     IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D) || (space && !lane),
-                     IsKeyDown(KEY_DOWN) || (space && lane)};
-            if (IsKeyPressed(KEY_F) || IsKeyPressed(KEY_F11)) fullscreen.toggle();
+            Controls controls = readControls(game.ballInLane());
+            if (controls.fullscreen) fullscreen.toggle();
             fullscreen.update();
-            if (IsKeyPressed(KEY_R)) game.newGame();
+            if (controls.newGame) game.newGame();
             // Fixed physics steps, whatever the frame rate.
             float dt = std::min(GetFrameTime(), 0.05f);
             for (pending += dt; pending >= STEP; pending -= STEP)
-                game.step(demo ? bot.think(game) : in);
+                game.step(demo ? bot.think(game) : controls.game);
             for (const auto& e : game.events) sounds.play(e);
             game.events.clear();
             scroll.update(game, dt);
 
-            bool all = wholeTable || IsKeyDown(KEY_TAB);  // Tab: look at the whole table
+            bool all = wholeTable || controls.wholeTable;
             float w = (float)GetScreenWidth(), h = (float)GetScreenHeight();
             float viewH = all ? TABLE_H : VIEW_H;
             float zoom = std::min(w / TABLE_W, h / viewH);

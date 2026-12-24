@@ -44,7 +44,7 @@ FetchContent_MakeAvailable(raylib_bin)
 add_library(game STATIC src/game.cpp src/game.hpp)
 target_include_directories(game PUBLIC src)
 
-add_executable(pinball src/main.cpp src/fullscreen.cpp src/fullscreen.hpp
+add_executable(pinball src/main.cpp src/controls.cpp src/controls.hpp src/fullscreen.cpp src/fullscreen.hpp
                src/sounds.cpp src/sounds.hpp src/art.cpp src/art.hpp)
 target_include_directories(pinball SYSTEM PRIVATE ${raylib_bin_SOURCE_DIR}/include)
 target_link_libraries(pinball PRIVATE game ${raylib_bin_SOURCE_DIR}/lib/${raylib_lib})
