@@ -4,15 +4,42 @@ A scrolling pinball prototype in C++20 with [raylib](https://www.raylib.com).
 
 ## Build and run
 
-Needs a C++ compiler, CMake 3.24+ and, for the first build, a network
-connection: CMake downloads a prebuilt raylib 6.2 (Linux x86-64) into `build/`.
+You need a C++20 compiler and CMake 3.24 or newer. There is no library to
+install: on the first build CMake downloads a prebuilt raylib 6.2 into the build
+directory, so that build needs a network connection. Only 64-bit x64 is set up.
+
+### Windows
+
+Install [Visual Studio](https://visualstudio.microsoft.com) 2022 or newer with
+the workload **Desktop development with C++** (it includes CMake). Then use any
+of these:
+
+- **Visual Studio**: *File > Open > Folder*, pick this folder and wait until
+  CMake has finished. Choose `pinball.exe` as the startup item and press F5.
+- **VS Code**: open this folder and install the two recommended extensions. The
+  compiler still comes from Visual Studio, or from the smaller *Build Tools for
+  Visual Studio*. Run *CMake: Select a Kit* and pick the one ending in `amd64`,
+  then *CMake: Build* and *CMake: Run Without Debugging*.
+- **Command line**, in the *x64 Native Tools Command Prompt*:
+
+      cmake -B build
+      cmake --build build --config Release
+      build\Release\pinball.exe
+
+  This also creates a Visual Studio solution in `build`.
+
+The program is a single `pinball.exe`. On another computer it needs the
+Microsoft Visual C++ Redistributable (x64), which most already have.
+
+### Linux
 
     cmake -B build
     cmake --build build -j4
     ./build/pinball
 
-`./build/pinball --demo` lets the computer play;
-`./build/pinball --fullscreen` starts in full screen.
+### Options
+
+`--fullscreen` starts in full screen, `--demo` lets the computer play.
 
 ## Controls
 
@@ -60,4 +87,5 @@ random hole or ramp, and the frog that ate it goes back to sleep.
 - `src/art.*`: drawings of the unicorns, owls and frogs.
 - `src/fullscreen.*`: switching full screen on and off.
 - `src/sounds.*`: sound effects, synthesised at start-up.
-- `tests/sim_test.cpp`: a bot plays 200 games. Run `ctest --test-dir build -j4`.
+- `tests/sim_test.cpp`: a bot plays 200 games. Run
+  `ctest --test-dir build -j4`, on Windows with `-C Release` added.

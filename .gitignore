@@ -1,1 +1,6 @@
-/build/
+/build*/
+# Visual Studio
+/out/
+/.vs/
+/CMakeSettings.json
+/CMakeUserPresets.json
